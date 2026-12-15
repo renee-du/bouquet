@@ -1,0 +1,1432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Design a holiday pop-up card in 3D, take it apart into printable paper pieces, and watch it fold back together.">
+<title>Pop-Up Card Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+:root{
+  --ink:#2a2420; --muted:#8a7f76; --line:rgba(60,45,35,.12);
+  --glass:rgba(255,252,247,.78); --accent:#8b1e2b;
+  --display:"Instrument Serif","Iowan Old Style",Georgia,serif;
+  --ui:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#e9e1d6;color:var(--ink);font-family:var(--ui);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl.drag{cursor:grabbing}
+[hidden]{display:none!important}
+
+.brand{position:fixed;left:max(22px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));pointer-events:none}
+.brand h1{margin:0;font:400 30px/1 var(--display);letter-spacing:-.01em}
+.brand h1 i{color:var(--accent)}
+.brand p{margin:6px 0 0;font-size:12.5px;color:var(--muted);max-width:270px;line-height:1.45}
+
+.styles{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;padding:6px;
+  background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px -20px rgba(60,35,20,.4)}
+.styles button{border:0;background:transparent;border-radius:13px;padding:6px 12px 6px 8px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--muted);transition:background .25s,color .25s}
+.styles button svg{width:30px;height:30px;flex:none}
+.styles button:hover:not(:disabled){background:rgba(255,255,255,.7);color:var(--ink)}
+.styles button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(60,35,20,.12),0 6px 16px -10px rgba(60,35,20,.4)}
+.styles button:disabled{cursor:default}
+
+.papers{position:fixed;right:max(18px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:258px;max-height:calc(100% - 180px);overflow:auto;
+  background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+  border:1px solid var(--line);border-radius:20px;padding:16px 16px 10px;box-shadow:0 18px 50px -24px rgba(60,35,20,.45);scrollbar-width:thin}
+.papers h2{margin:0 0 2px;font:400 21px/1.1 var(--display)}
+.papers .sub{margin:0 0 12px;font-size:11.5px;color:var(--muted)}
+.role{padding:10px 0 11px;border-top:1px solid var(--line)}
+.role .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:500;margin-bottom:8px}
+.role .lbl span{color:var(--muted);font-weight:400;font-size:11px}
+.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw button{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.12);transition:transform .15s}
+.sw button:hover{transform:scale(1.12)}
+.sw button.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink)}
+.pt{display:flex;gap:6px;margin-bottom:8px}
+.pt button{width:32px;height:22px;border-radius:6px;border:0;padding:0;cursor:pointer;background-size:cover;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12);position:relative}
+.pt button.on::after{content:"";position:absolute;inset:-3px;border-radius:8px;box-shadow:0 0 0 1.5px var(--ink)}
+
+.dock{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:7px;
+  background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+  border:1px solid var(--line);border-radius:999px;box-shadow:0 18px 50px -22px rgba(60,35,20,.5)}
+.btn{border:0;border-radius:999px;height:42px;padding:0 18px;font-size:13.5px;font-weight:500;cursor:pointer;background:transparent;white-space:nowrap;display:flex;align-items:center;gap:8px;transition:background .2s,opacity .2s}
+.btn svg{width:18px;height:18px}
+.btn:hover:not(:disabled){background:rgba(255,255,255,.8)}
+.btn.primary{background:var(--ink);color:#fbf6ef;padding:0 22px}
+.btn.primary:hover:not(:disabled){background:#000}
+.btn:disabled{opacity:.4;cursor:default}
+.open{display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;font-size:12px;color:var(--muted)}
+.open input{width:110px;accent-color:var(--ink)}
+.sep{width:1px;height:24px;background:var(--line)}
+
+.pop{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);background:#fffdf9;border:1px solid var(--line);border-radius:16px;padding:8px;
+  box-shadow:0 20px 50px -20px rgba(60,35,20,.5);display:flex;flex-direction:column;gap:2px;min-width:250px}
+.pop button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:13px}
+.pop button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.pop button:hover{background:#f5efe7}
+
+.hint{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .6s;white-space:nowrap}
+.veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
+.veil.gone{opacity:0}
+
+@media (max-width:860px){
+  .brand p{display:none}
+  .brand h1{font-size:24px}
+  .styles{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px)}
+  .styles button span{display:none}
+  .styles button{padding:6px}
+  .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:56px;left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
+  .papers{right:auto;width:min(300px,calc(100% - 20px))}
+  .papers h2{cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:19px}
+  .papers h2::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg) translateY(-3px);transition:transform .25s}
+  .papers.collapsed h2::after{transform:rotate(-45deg)}
+  .papers.collapsed{width:auto;padding:10px 14px}
+  .papers.collapsed .role,.papers.collapsed .sub{display:none}
+  .papers.collapsed h2{gap:12px}
+  #openCtl,#openSep{display:none!important}
+  .dock{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 20px)}
+  .open input{width:70px}
+  .btn{padding:0 14px}
+  .hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){.veil{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="A 3D pop-up card. Drag to look around it."></canvas>
+
+<div class="brand">
+  <h1>Pop-Up <i>Card</i> Studio</h1>
+  <p>Pick a card and its papers. Take it apart to see every piece you'll cut, print the templates, then watch it fold back together.</p>
+</div>
+
+<nav class="styles" id="styles" aria-label="Card design">
+  <button data-style="presents" class="on" aria-pressed="true">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="18" width="18" height="10" rx="1" fill="#b3283a"/><rect x="9.5" y="10.5" width="13" height="7.5" rx="1" fill="#2f6b45"/><rect x="12" y="4.5" width="8" height="6" rx="1" fill="#d9b25a"/><rect x="15.2" y="4.5" width="1.6" height="23.5" fill="#f5ecdc"/></svg>
+    <span>Present pile</span></button>
+  <button data-style="tree" aria-pressed="false">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 22 11h-3l5 6h-3l5 6H6l5-6H8l5-6h-3z" fill="#3c8a52"/><rect x="14" y="23" width="4" height="5" fill="#9a7048"/><circle cx="16" cy="4" r="2" fill="#e0b84f"/></svg>
+    <span>Christmas tree</span></button>
+  <button data-style="snowman" aria-pressed="false">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="22" r="7" fill="#fff" stroke="#c9d3df"/><circle cx="16" cy="12" r="4.5" fill="#fff" stroke="#c9d3df"/><rect x="12" y="4" width="8" height="1.5" fill="#222"/><rect x="13.3" y="0.5" width="5.4" height="4" fill="#222"/><path d="M11.8 15.5h8.4" stroke="#c42d2f" stroke-width="2"/></svg>
+    <span>Snowman</span></button>
+</nav>
+
+<aside class="papers" id="papers" aria-label="Paper colours">
+  <h2 id="papersHead">Papers</h2>
+  <p class="sub">Every sheet you'll cut from</p>
+  <div id="roles"></div>
+</aside>
+
+<div class="dock" id="dock">
+  <label class="open" id="openCtl">Open <input type="range" id="openRange" min="0" max="100" value="100" aria-label="How far the card is open"></label>
+  <div class="sep" id="openSep"></div>
+  <button class="btn primary" id="toggleBtn">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h6v6H3zM11 8h6v9h-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 3v2M14 4v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <span id="toggleLbl">Take apart</span></button>
+  <button class="btn" id="printBtn">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V3h10v5M5 14H3V8h14v6h-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    Print templates</button>
+</div>
+<div class="pop" id="printPop" hidden>
+  <button data-print="outline">Outlines only<small>Print on your coloured card stock</small></button>
+  <button data-print="color">With colours &amp; patterns<small>Print everything on plain white paper</small></button>
+</div>
+<div class="hint" id="hint">Drag to look around</div>
+<div class="veil" id="veil"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   Pop-Up Card Studio
+   Every paper piece is a set of flat panels joined by vertical creases.
+   Folding = turning each crease. The whole card is driven by one number,
+   how far it is open, so the pop-ups move like real paper linkages.
+   Units are centimetres.
+   ===================================================================== */
+const PI = Math.PI, TAU = PI * 2;
+const T = 0.03;            // paper thickness
+const LAYER = 0.036;       // spacing of glued layers
+const TILE = 10;           // cm covered by one paper texture tile
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const easeIn = t => t * t * t;
+const easeSoft = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------------- papers ---------------- */
+const PAPERS = {
+  cranberry: { name: 'Cranberry', hex: '#8f1d2c' },
+  scarlet:   { name: 'Scarlet', hex: '#cf2b2b' },
+  blush:     { name: 'Blush', hex: '#e7a9a4' },
+  tangerine: { name: 'Tangerine', hex: '#ea7a2c' },
+  cream:     { name: 'Cream', hex: '#f1e7d2' },
+  snow:      { name: 'Snow white', hex: '#f6f4ef' },
+  kraft:     { name: 'Kraft', hex: '#b78a58' },
+  cocoa:     { name: 'Cocoa', hex: '#6a4630' },
+  forest:    { name: 'Forest', hex: '#2c5a3b' },
+  pine:      { name: 'Pine', hex: '#3f8f52' },
+  sage:      { name: 'Sage', hex: '#a9c09f' },
+  sky:       { name: 'Sky', hex: '#7fb2dc' },
+  winter:    { name: 'Winter blue', hex: '#2b5fae' },
+  midnight:  { name: 'Midnight', hex: '#1f2c4f' },
+  ink:       { name: 'Black', hex: '#1f1d21' },
+  gold:      { name: 'Gold glitter', hex: '#c99a3a', glitter: true },
+  silver:    { name: 'Silver glitter', hex: '#b9bcc4', glitter: true },
+  ruby:      { name: 'Ruby glitter', hex: '#a11b2b', glitter: true },
+};
+const PATTERNS = ['plain', 'stripe', 'dots', 'gingham', 'trellis'];
+
+/* ---------------- procedural paper surface ---------------- */
+function makeCanvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// tileable value noise, several octaves
+function tileNoise(size, cells, seed) {
+  const r = rng(seed), g = new Float32Array(cells * cells);
+  for (let i = 0; i < g.length; i++) g[i] = r();
+  const out = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const fx = x / size * cells, fy = y / size * cells;
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+    const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+    const a = g[(y0 % cells) * cells + x0 % cells], b = g[(y0 % cells) * cells + (x0 + 1) % cells];
+    const c = g[((y0 + 1) % cells) * cells + x0 % cells], d = g[((y0 + 1) % cells) * cells + (x0 + 1) % cells];
+    out[y * size + x] = lerp(lerp(a, b, sx), lerp(c, d, sx), sy);
+  }
+  return out;
+}
+const GR = 1024;
+const grain = (() => {
+  // height field: cold-press tooth (soft lumps ~2-4mm), finer felt, and pressed fibres
+  const h = new Float32Array(GR * GR);
+  const oct = [[18, .42, 11], [40, .28, 23], [90, .18, 37], [220, .12, 51]];
+  for (const [cells, amp, seed] of oct) { const n = tileNoise(GR, cells, seed); for (let i = 0; i < h.length; i++) h[i] += n[i] * amp; }
+  // fibres
+  const fc = makeCanvas(GR), fx = fc.getContext('2d');
+  fx.fillStyle = '#808080'; fx.fillRect(0, 0, GR, GR);
+  const r = rng(7);
+  for (let i = 0; i < 9000; i++) {
+    const x = r() * GR, y = r() * GR, len = 6 + r() * 30, a = r() * TAU, bend = (r() - .5) * 10;
+    fx.strokeStyle = r() < .5 ? `rgba(255,255,255,${.05 + r() * .09})` : `rgba(0,0,0,${.04 + r() * .07})`;
+    fx.lineWidth = .5 + r() * 1.1;
+    for (const ox of [-GR, 0, GR]) for (const oy of [-GR, 0, GR]) {
+      if (x + ox < -40 || x + ox > GR + 40 || y + oy < -40 || y + oy > GR + 40) continue;
+      fx.beginPath(); fx.moveTo(x + ox, y + oy);
+      fx.quadraticCurveTo(x + ox + Math.cos(a) * len / 2 - Math.sin(a) * bend, y + oy + Math.sin(a) * len / 2 + Math.cos(a) * bend, x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+      fx.stroke();
+    }
+  }
+  const fd = fx.getImageData(0, 0, GR, GR).data;
+  const nr = rng(99);
+  let mn = 1e9, mx = -1e9;
+  for (let i = 0; i < h.length; i++) { h[i] += (fd[i * 4] / 255 - .5) * .55 + (nr() - .5) * .06; mn = Math.min(mn, h[i]); mx = Math.max(mx, h[i]); }
+  for (let i = 0; i < h.length; i++) h[i] = (h[i] - mn) / (mx - mn);
+  // normal map from height
+  const nc = makeCanvas(GR), nx = nc.getContext('2d'), nimg = nx.createImageData(GR, GR);
+  const S = 2.6;
+  for (let y = 0; y < GR; y++) for (let x = 0; x < GR; x++) {
+    const i = y * GR + x;
+    const dx = (h[y * GR + (x + 1) % GR] - h[y * GR + (x - 1 + GR) % GR]) * S;
+    const dy = (h[((y + 1) % GR) * GR + x] - h[((y - 1 + GR) % GR) * GR + x]) * S;
+    const l = Math.hypot(dx, dy, 1);
+    nimg.data[i * 4] = (-dx / l * .5 + .5) * 255; nimg.data[i * 4 + 1] = (dy / l * .5 + .5) * 255;
+    nimg.data[i * 4 + 2] = (1 / l * .5 + .5) * 255; nimg.data[i * 4 + 3] = 255;
+  }
+  nx.putImageData(nimg, 0, 0);
+  // luminance mottling (for colour tiles)
+  const lc = makeCanvas(GR), lx = lc.getContext('2d'), limg = lx.createImageData(GR, GR);
+  for (let i = 0; i < h.length; i++) { const v = 128 + (h[i] - .5) * 70 + (fd[i * 4] - 128) * .35; limg.data[i * 4] = limg.data[i * 4 + 1] = limg.data[i * 4 + 2] = clamp(v, 0, 255); limg.data[i * 4 + 3] = 255; }
+  lx.putImageData(limg, 0, 0);
+  return { normal: nc, lum: lc };
+})();
+// glitter: dense flakes, each its own tilt so it winks as you move
+const glitter = (() => {
+  const N = 1024, cc = makeCanvas(N), cx = cc.getContext('2d'), nc = makeCanvas(N), nx = nc.getContext('2d'), rc = makeCanvas(N), rx = rc.getContext('2d');
+  cx.fillStyle = '#808080'; cx.fillRect(0, 0, N, N);
+  nx.fillStyle = 'rgb(128,128,255)'; nx.fillRect(0, 0, N, N);
+  rx.fillStyle = 'rgb(150,150,150)'; rx.fillRect(0, 0, N, N);
+  const r = rng(3);
+  for (let i = 0; i < 26000; i++) {
+    const x = r() * N, y = r() * N, s = 2 + r() * 4.5, a = r() * TAU;
+    const b = 70 + r() * 185; cx.fillStyle = `rgb(${b},${b},${b})`;
+    const tx = (r() - .5) * 1.5, ty = (r() - .5) * 1.5, l = Math.hypot(tx, ty, 1);
+    nx.fillStyle = `rgb(${(tx / l * .5 + .5) * 255 | 0},${(ty / l * .5 + .5) * 255 | 0},${(1 / l * .5 + .5) * 255 | 0})`;
+    const ro = 20 + r() * 90; rx.fillStyle = `rgb(${ro},${ro},${ro})`;
+    for (const c of [cx, nx, rx]) { c.save(); c.translate(x, y); c.rotate(a); c.fillRect(-s / 2, -s / 2, s, s * (.6 + r() * .5)); c.restore(); }
+  }
+  return { lum: cc, normal: nc, rough: rc };
+})();
+
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function luma(h) { const [r, g, b] = hexRGB(h); return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
+function mixHex(a, b, t) { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(lerp(v, B[i], t)).toString(16).padStart(2, '0')).join(''); }
+function inkFor(paperId) { const hex = PAPERS[paperId].hex; return luma(hex) < .5 ? '#f3e9d6' : (paperId === 'cream' || paperId === 'snow') ? '#9b2232' : mixHex(hex, '#1a1210', .55); }
+
+// draw a repeating print onto a tile; s = px per cm
+function drawPattern(ctx, N, pattern, ink, s) {
+  ctx.save();
+  ctx.fillStyle = ink; ctx.strokeStyle = ink;
+  if (pattern === 'stripe') {
+    const k = 8, per = N / k;
+    for (let i = -k * 2; i <= k * 2; i++) {
+      const c = i * per;
+      ctx.globalAlpha = 1;
+      band(c, per * .36);
+      ctx.globalAlpha = .85; band(c + per * .62, per * .07);
+    }
+    function band(c, w) { ctx.beginPath(); ctx.moveTo(c, 0); ctx.lineTo(c + w, 0); ctx.lineTo(c + w - N, N); ctx.lineTo(c - N, N); ctx.closePath(); ctx.fill(); }
+  } else if (pattern === 'dots') {
+    const g = N / 8, rr = .22 * s;
+    for (let j = 0; j < 8; j++) for (let i = -1; i <= 8; i++) {
+      const x = (i + (j % 2) * .5) * g, y = j * g + g / 2;
+      for (const oy of [-N, 0, N]) { ctx.beginPath(); ctx.arc(x, y + oy, rr, 0, TAU); ctx.fill(); }
+    }
+  } else if (pattern === 'gingham') {
+    const k = 10, per = N / k;
+    ctx.globalAlpha = .42;
+    for (let i = 0; i < k; i++) { ctx.fillRect(i * per, 0, per / 2, N); ctx.fillRect(0, i * per, N, per / 2); }
+  } else if (pattern === 'trellis') {
+    const k = 6, per = N / k; ctx.lineWidth = .1 * s; ctx.globalAlpha = .9;
+    for (let i = -k; i <= 2 * k; i++) {
+      ctx.beginPath(); ctx.moveTo(i * per, 0); ctx.lineTo(i * per - N, N); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i * per, 0); ctx.lineTo(i * per + N, N); ctx.stroke();
+    }
+    for (let j = 0; j < 2 * k; j++) for (let i = 0; i <= k; i++) {
+      const x = i * per + (j % 2) * per / 2, y = j * per / 2;
+      ctx.beginPath(); ctx.arc(x, y, .14 * s, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y + per / 2 * 0, .07 * s, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function paperTile(paper, N = 1024, clean = false) {
+  const P = PAPERS[paper.color], c = makeCanvas(N), x = c.getContext('2d');
+  x.fillStyle = P.hex; x.fillRect(0, 0, N, N);
+  const s = N / TILE;
+  if (paper.pattern && paper.pattern !== 'plain') drawPattern(x, N, paper.pattern, paper.ink || inkFor(paper.color), s);
+  if (clean) return c;
+  if (P.glitter) {
+    x.globalCompositeOperation = 'overlay'; x.globalAlpha = 1; x.drawImage(glitter.lum, 0, 0, N, N);
+  } else {
+    // pigment mottling like dyed pulp, stronger on dark stock
+    x.globalCompositeOperation = 'soft-light';
+    x.globalAlpha = luma(P.hex) > .8 ? .55 : .5;
+    x.drawImage(grain.lum, 0, 0, N, N);
+  }
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  return c;
+}
+
+/* ---------------- renderer & scene ---------------- */
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = .94;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.physicallyCorrectLights = false;
+const MAXANISO = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+const BG = new THREE.Color('#e9e1d6');
+scene.background = BG;
+scene.fog = new THREE.Fog(BG, 190, 420);
+const camera = new THREE.PerspectiveCamera(30, 1, 1, 900);
+
+// soft studio environment for reflections & glitter (painted equirect, robust everywhere)
+(() => {
+  const W = 512, H = 256, c = makeCanvas(W, H), x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#fffaf2'); g.addColorStop(.45, '#efe4d6'); g.addColorStop(.55, '#8c7a6a'); g.addColorStop(1, '#5a4c40');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const soft = (cx, cy, w, h, a) => { const r = x.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h)); r.addColorStop(0, `rgba(255,255,255,${a})`); r.addColorStop(.5, `rgba(255,250,240,${a * .8})`); r.addColorStop(1, 'rgba(255,250,240,0)'); x.fillStyle = r; x.fillRect(cx - w * 2, cy - h * 2, w * 4, h * 4); };
+  soft(150, 60, 50, 26, 1); soft(390, 85, 26, 40, .7); soft(270, 110, 70, 10, .45);
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+  try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromEquirectangular(t).texture; } catch (e) { scene.environment = null; }
+})();
+
+const hemi = new THREE.HemisphereLight(0xfff6ea, 0x7d6a5a, .42); scene.add(hemi);
+const key = new THREE.DirectionalLight(0xfff1e0, 1.45);
+key.position.set(-34, 62, 44); key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+Object.assign(key.shadow.camera, { left: -48, right: 48, top: 48, bottom: -48, near: 10, far: 200 });
+key.shadow.bias = -0.00025; key.shadow.normalBias = 0.02;
+scene.add(key); scene.add(key.target);
+const fill = new THREE.DirectionalLight(0xdfe8ff, .42); fill.position.set(40, 26, 30); scene.add(fill);
+const rim = new THREE.DirectionalLight(0xffe6c8, .32); rim.position.set(10, 30, -50); scene.add(rim);
+
+// linen tabletop
+const table = (() => {
+  const N = 1024, c = makeCanvas(N), x = c.getContext('2d');
+  x.fillStyle = '#ddd2c3'; x.fillRect(0, 0, N, N);
+  const r = rng(5);
+  for (let i = 0; i < N; i += 2) {
+    x.fillStyle = `rgba(${r() < .5 ? '255,250,240' : '120,100,80'},${.05 + r() * .09})`; x.fillRect(0, i, N, 1 + r() * 1.5);
+    x.fillStyle = `rgba(${r() < .5 ? '255,250,240' : '120,100,80'},${.04 + r() * .08})`; x.fillRect(i, 0, 1 + r() * 1.5, N);
+  }
+  x.globalCompositeOperation = 'soft-light'; x.globalAlpha = .6; x.drawImage(grain.lum, 0, 0, N, N);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(26, 26); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXANISO;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ map: t, roughness: .97, color: 0xffffff, envMapIntensity: .3 }));
+  m.rotation.x = -PI / 2; m.receiveShadow = true; scene.add(m); return m;
+})();
+
+// self-healing cutting mat
+const MATH = 0.22;
+const matTex = (() => {
+  const N = 1024, c = makeCanvas(N), x = c.getContext('2d'), s = N / 10;
+  x.fillStyle = '#4f6a5d'; x.fillRect(0, 0, N, N);
+  x.globalCompositeOperation = 'soft-light'; x.globalAlpha = .5; x.drawImage(grain.lum, 0, 0, N, N);
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;
+  for (let i = 0; i < 10; i++) {
+    const major = i % 5 === 0;
+    x.fillStyle = major ? 'rgba(220,236,226,.55)' : 'rgba(220,236,226,.26)';
+    const w = major ? 3 : 1.4;
+    x.fillRect(i * s - w / 2, 0, w, N); x.fillRect(0, i * s - w / 2, N, w);
+  }
+  x.strokeStyle = 'rgba(220,236,226,.13)'; x.lineWidth = 1.3;
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(N, N); x.moveTo(N, 0); x.lineTo(0, N); x.stroke();
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 10, 1 / 10); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXANISO;
+  return t;
+})();
+const matMat = new THREE.MeshStandardMaterial({ map: matTex, roughness: .82, envMapIntensity: .3 });
+const matEdge = new THREE.MeshStandardMaterial({ color: '#3e5249', roughness: .8, envMapIntensity: .3 });
+let matMesh = null;
+function buildMat(w, h, cx, cz) {
+  if (matMesh) { scene.remove(matMesh); matMesh.geometry.dispose(); }
+  const pts = roundRect(-w / 2, -h / 2, w, h, 1.2);
+  const g = paperGeo(pts, [], MATH);
+  matMesh = new THREE.Mesh(g, [matMat, matEdge, matEdge]);
+  matMesh.rotation.x = -PI / 2; matMesh.position.set(cx, 0, cz);
+  matMesh.receiveShadow = true; scene.add(matMesh);
+}
+
+/* ---------------- 2D geometry helpers ---------------- */
+function area(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1; } return a / 2; }
+const ccw = p => area(p) < 0 ? p.slice().reverse() : p;
+const cw = p => area(p) > 0 ? p.slice().reverse() : p;
+function rect(x0, y0, x1, y1) { return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; }
+function roundRect(x, y, w, h, r, n = 6) {
+  const p = [], cs = [[x + w - r, y + r, -PI / 2], [x + w - r, y + h - r, 0], [x + r, y + h - r, PI / 2], [x + r, y + r, PI]];
+  for (const [cx, cy, a0] of cs) for (let i = 0; i <= n; i++) { const a = a0 + i / n * PI / 2; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+  return p;
+}
+function circle(cx, cy, r, n = 72) { const p = []; for (let i = 0; i < n; i++) { const a = i / n * TAU; p.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return p; }
+function star(cx, cy, R, r, k = 5, rot = PI / 2) { const p = []; for (let i = 0; i < k * 2; i++) { const a = rot + i * PI / k, rr = i % 2 ? r : R; p.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); } return p; }
+function bez(p0, p1, p2, p3, n = 14) { const o = []; for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; o.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); } return o; }
+const tf = (p, f) => p.map(([x, y]) => f(x, y));
+const shift = (p, dx, dy) => p.map(([x, y]) => [x + dx, y + dy]);
+function clipX(poly, keepLeft, x0 = 0) {
+  const out = [], inside = p => keepLeft ? p[0] <= x0 + 1e-9 : p[0] >= x0 - 1e-9;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ia = inside(a), ib = inside(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (x0 - a[0]) / (b[0] - a[0]); out.push([x0, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+function bbox(polys) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of polys) for (const [x, y] of p) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return { x0: a, y0: b, x1: c, y1: d, w: c - a, h: d - b }; }
+function resample(pts, closed, step) {
+  const src = closed ? pts.concat([pts[0]]) : pts, out = [src[0]];
+  for (let i = 1; i < src.length; i++) {
+    const [ax, ay] = src[i - 1], [bx, by] = src[i], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / step));
+    for (let k = 1; k <= n; k++) out.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]);
+  }
+  return out;
+}
+
+/* ---------------- 3D paper geometry: front / back / cut edge ---------------- */
+function paperGeo(outer, holes = [], t = T, uvo = [0, 0]) {
+  outer = ccw(outer); holes = holes.map(cw);
+  const V = v => new THREE.Vector2(v[0], v[1]);
+  const tris = THREE.ShapeUtils.triangulateShape(outer.map(V), holes.map(h => h.map(V)));
+  const all = outer.concat(...holes);
+  const pos = [], nor = [], uv = [];
+  const push = (x, y, z, nx, ny, nz, u, v) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(u, v); };
+  for (let [a, b, c] of tris) {
+    const A = all[a], B = all[b], C = all[c];
+    if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0) [b, c] = [c, b];
+    for (const i of [a, b, c]) push(all[i][0], all[i][1], t, 0, 0, 1, all[i][0] + uvo[0], all[i][1] + uvo[1]);
+  }
+  const nFront = pos.length / 3;
+  for (let [a, b, c] of tris) {
+    const A = all[a], B = all[b], C = all[c];
+    if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0) [b, c] = [c, b];
+    for (const i of [a, c, b]) push(all[i][0], all[i][1], 0, 0, 0, -1, all[i][0] + uvo[0] + 3.7, all[i][1] + uvo[1] + 1.3);
+  }
+  const nBack = pos.length / 3 - nFront;
+  for (const ring of [outer, ...holes]) {
+    for (let i = 0; i < ring.length; i++) {
+      const p = ring[i], q = ring[(i + 1) % ring.length];
+      const dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1, nx = dy / L, ny = -dx / L;
+      const quad = [[p, 0], [q, 0], [q, t], [p, 0], [q, t], [p, t]];
+      for (const [v, z] of quad) push(v[0], v[1], z, nx, ny, 0, v[0] + v[1], z * 10);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.addGroup(0, nFront, 0); g.addGroup(nFront, nBack, 1); g.addGroup(nFront + nBack, pos.length / 3 - nFront - nBack, 2);
+  return g;
+}
+// thin flat strip following a polyline (printed lines, cut gaps, crease marks)
+function ribbonGeo(segments, w, z) {
+  const pos = [];
+  for (const [a, b] of segments) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
+    const ex = dx / L * w * .5, ey = dy / L * w * .5;
+    const p1 = [a[0] - ex + nx, a[1] - ey + ny], p2 = [a[0] - ex - nx, a[1] - ey - ny], p3 = [b[0] + ex - nx, b[1] + ey - ny], p4 = [b[0] + ex + nx, b[1] + ey + ny];
+    for (const p of [p1, p2, p3, p1, p3, p4]) pos.push(p[0], p[1], z);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); return g;
+}
+function polySegs(pts, closed) { const s = []; const n = closed ? pts.length : pts.length - 1; for (let i = 0; i < n; i++) s.push([pts[i], pts[(i + 1) % pts.length]]); return s; }
+function dashSegs(a, b, dash, gap, dot) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, out = [];
+  let s = .1;
+  while (s < L - .05) {
+    const e = Math.min(L - .05, s + dash); out.push([[a[0] + ux * s, a[1] + uy * s], [a[0] + ux * e, a[1] + uy * e]]); s = e + gap;
+    if (dot && s < L - .1) { out.push([[a[0] + ux * s, a[1] + uy * s], [a[0] + ux * (s + .04), a[1] + uy * (s + .04)]]); s += .04 + gap; }
+  }
+  return out;
+}
+
+/* ---------------- materials per paper role ---------------- */
+const normalTex = new THREE.CanvasTexture(grain.normal);
+normalTex.wrapS = normalTex.wrapT = THREE.RepeatWrapping; normalTex.anisotropy = MAXANISO;
+const gNormal = new THREE.CanvasTexture(glitter.normal); gNormal.wrapS = gNormal.wrapT = THREE.RepeatWrapping;
+const gRough = new THREE.CanvasTexture(glitter.rough); gRough.wrapS = gRough.wrapT = THREE.RepeatWrapping;
+const whiteBack = (() => { const t = new THREE.CanvasTexture(paperTile({ color: 'snow' })); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / TILE, 1 / TILE); t.anisotropy = MAXANISO; return t; })();
+function newTex(c) { const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.repeat.set(1 / TILE, 1 / TILE); t.anisotropy = MAXANISO; return t; }
+function makeRoleMats(paper) {
+  const m = {
+    front: new THREE.MeshStandardMaterial({ roughness: .9 }),
+    back: new THREE.MeshStandardMaterial({ roughness: .92 }),
+    edge: new THREE.MeshStandardMaterial({ roughness: .95 }),
+    tex: null,
+  };
+  applyPaper(m, paper);
+  return m;
+}
+function applyPaper(m, paper) {
+  const P = PAPERS[paper.color];
+  const c = paperTile(paper);
+  if (!m.tex) m.tex = newTex(c); else { m.tex.image = c; m.tex.needsUpdate = true; }
+  const f = m.front;
+  f.map = m.tex;
+  if (P.glitter) {
+    f.metalness = .88; f.roughness = 1; f.roughnessMap = gRough; f.normalMap = gNormal; f.normalScale = new THREE.Vector2(1, 1); f.envMapIntensity = 2.2;
+    f.color.set('#ffffff');
+  } else {
+    f.metalness = 0; f.roughness = .9; f.roughnessMap = null; f.normalMap = normalTex;
+    const dark = luma(P.hex) < .45;
+    f.normalScale = new THREE.Vector2(dark ? .5 : .75, dark ? .5 : .75); f.envMapIntensity = .22; f.color.set('#ffffff');
+  }
+  const patterned = paper.pattern && paper.pattern !== 'plain';
+  const b = m.back;
+  b.map = (patterned || P.glitter) ? whiteBack : m.tex; b.normalMap = normalTex; b.normalScale = new THREE.Vector2(.6, .6); b.envMapIntensity = .22;
+  m.edge.color.set(P.glitter ? '#f3efe6' : mixHex(P.hex, '#ffffff', .12)); m.edge.envMapIntensity = .3;
+  f.needsUpdate = b.needsUpdate = true;
+}
+const inkMat = new THREE.MeshStandardMaterial({ color: '#1b1716', roughness: .55 });
+const gelMat = new THREE.MeshStandardMaterial({ color: '#fbfbff', roughness: .5 });
+const blushMat = new THREE.MeshStandardMaterial({ color: '#f0a3a6', roughness: .9, transparent: true, opacity: .55 });
+
+/* =====================================================================
+   Card designs. Each returns { roles, pieces, display } where a piece is
+   { id, role, panels:[{poly,holes,parent,hinge}], fold(ctx)->angles,
+     mount:{host,panel,x,y,layer,rotZ,crease,rot(ctx)}, outline, slits, decals }
+   Fold angles are valley-positive (turning the front faces toward each other).
+   ===================================================================== */
+const CW = 12, CH = 16;     // card: two 12 x 16 cm halves
+function basePiece(role) {
+  return {
+    id: 'base', role, isBase: true,
+    panels: [{ poly: rect(-CW, 0, 0, CH) }, { poly: rect(0, 0, CW, CH), parent: 0, hinge: 0 }],
+    fold: c => [0, c.phi],
+    outline: { outer: rect(-CW, 0, CW, CH), holes: [] },
+  };
+}
+function plainLiner(role, inset) {
+  const w = CW - inset, h = CH - 2 * inset;
+  return {
+    id: 'liner', role,
+    panels: [{ poly: rect(-w, 0, 0, h) }, { poly: rect(0, 0, w, h), parent: 0, hinge: 0 }],
+    fold: c => [0, c.crease],
+    mount: { host: 'base', panel: 0, x: 0, y: inset, layer: 1, crease: ['base', 1] },
+    outline: { outer: rect(-w, 0, w, h), holes: [] }, w, h,
+  };
+}
+// a shape folded down the middle, glued across a crease
+function vfold(id, role, poly, mount, extra = {}) {
+  const A = clipX(poly, true), B = clipX(poly, false);
+  return Object.assign({
+    id, role, panels: [{ poly: A }, { poly: B, parent: 0, hinge: 0 }], fold: c => [0, c.crease],
+    mount, outline: { outer: poly, holes: [] },
+  }, extra);
+}
+function flat(id, role, poly, mount, holes = [], extra = {}) {
+  return Object.assign({ id, role, panels: [{ poly, holes }], fold: () => [0], mount, outline: { outer: poly, holes } }, extra);
+}
+// tabbed prism: tab | face | face | tab, glued straddling the spine
+function prism(id, role, d, tab, h, mount) {
+  return {
+    id, role,
+    panels: [
+      { poly: rect(-d - tab, 0, -d, h) },
+      { poly: rect(-d, 0, 0, h), parent: 0, hinge: -d },
+      { poly: rect(0, 0, d, h), parent: 1, hinge: 0 },
+      { poly: rect(d, 0, d + tab, h), parent: 2, hinge: d },
+    ],
+    fold: c => [0, c.crease, -c.crease, c.crease],
+    mount, outline: { outer: rect(-d - tab, 0, d + tab, h), holes: [] },
+    tabs: [rect(-d - tab, 0, -d, h), rect(d, 0, d + tab, h)],
+    guides: [rect(-d - tab, 0, -d, h), rect(d, 0, d + tab, h)],
+  };
+}
+// accordion tier: a pleated strip whose ends are glued to the two halves
+function tier(id, role, s, w, h, fringe, yTop) {
+  const Ro = s + w;
+  let M = Math.ceil(PI / Math.asin(Math.min(.99, w / Ro)) * 1.06); if (M % 2) M++;
+  const N = M + 2, L = N * w;
+  const yb = j => h + (j % 2 && j > 1 && j < N - 1 ? fringe : 0);
+  const panels = [];
+  for (let j = 0; j < N; j++) {
+    const poly = [[j * w, 0], [(j + 1) * w, 0], [(j + 1) * w, yb(j + 1)], [j * w, yb(j)]];
+    panels.push(j === 0 ? { poly } : { poly, parent: j - 1, hinge: j * w });
+  }
+  const outer = [[0, 0], [L, 0]]; for (let j = N; j >= 0; j--) outer.push([j * w, yb(j)]);
+  const folds = theta => {
+    theta = Math.max(theta, .02);
+    const d = theta / M, sq = w * w - Ro * Ro * Math.sin(d) ** 2;
+    const Ri = Ro * Math.cos(d) - Math.sqrt(Math.max(0, sq));
+    const pts = [[-s, 0]];
+    for (let j = 1; j <= N - 1; j++) { const a = PI - (j - 1) * d, r = j % 2 ? Ro : Ri; pts.push([r * Math.cos(a), r * Math.sin(a)]); }
+    const ph = PI - theta; pts.push([s * Math.cos(ph), s * Math.sin(ph)]);
+    const Lp = pts.map(([x, z]) => [-x - s, z]);
+    const out = [0]; let prev = 0;
+    for (let j = 1; j < N; j++) {
+      const ps = Math.atan2(Lp[j + 1][1] - Lp[j][1], Lp[j + 1][0] - Lp[j][0]);
+      let f = ps - prev; while (f > PI) f -= TAU; while (f < -PI) f += TAU;
+      out.push(f); prev = ps;
+    }
+    return out;
+  };
+  const tabs = [rect(0, 0, w, h), rect(L - w, 0, L, h)];
+  return {
+    id, role, panels, fold: c => folds(c.theta),
+    mount: { host: 'liner', panel: 0, x: -s, y: yTop, layer: 1, rotZ: PI, crease: ['liner', 1] },
+    outline: { outer: ccw(outer), holes: [] }, tabs,
+    guides: [rect(-s - w, yTop - h, -s, yTop), rect(s, yTop - h, s + w, yTop)], guideAbs: true,
+  };
+}
+// honeycomb leaf: the whole body silhouette, folded in half, fanned around the spine
+function leaf(id, role, poly, i, n, layer) {
+  const ang = theta => {
+    const dl = Math.min(.012, theta / n * .2);
+    const a = PI - i * theta / n - (i > 0 ? dl : 0), b = PI - (i + 1) * theta / n + (i < n - 1 ? dl : 0);
+    return [a, b];
+  };
+  const A = clipX(poly, true), B = clipX(poly, false);
+  return {
+    id, role, panels: [{ poly: A }, { poly: B, parent: 0, hinge: 0 }],
+    fold: c => { const [a, b] = ang(Math.max(c.theta, .02)); return [0, b - a + PI]; },
+    mount: { host: 'base', panel: 0, x: 0, y: 0, layer, crease: ['base', 1], rot: c => { const [a] = ang(Math.max(c.theta, .02)); return PI - a; } },
+    outline: { outer: poly, holes: [] },
+    guides: i === 0 ? [A] : i === n - 1 ? [B] : [], guideAbs: true,
+  };
+}
+
+function snowflakePoly(R, seed) {
+  const r = rng(seed), hw = .075 * R, rh = .24 * R;
+  const br = [[.36 + r() * .06, .26 + r() * .08], [.6 + r() * .06, .17 + r() * .07]], bw = .045 * R;
+  const prof = [[hw, Math.sqrt(rh * rh - hw * hw)]];
+  const d = [Math.sin(PI / 3), Math.cos(PI / 3)], nl = [Math.cos(PI / 3), -Math.sin(PI / 3)];
+  for (const [yb, l] of br) {
+    const y = yb * R, L = l * R;
+    prof.push([hw, y - bw * 1.15]);
+    prof.push([hw + L * d[0] + bw * nl[0], y + L * d[1] + bw * nl[1]]);
+    prof.push([hw + (L + bw * 1.2) * d[0], y + (L + bw * 1.2) * d[1]]);
+    prof.push([hw + L * d[0] - bw * nl[0], y + L * d[1] - bw * nl[1]]);
+    prof.push([hw, y + bw * 1.15]);
+  }
+  prof.push([hw, .8 * R], [.12 * R, .87 * R], [0, R]);
+  const left = prof.slice(0, -1).map(([x, y]) => [-x, y]).reverse();
+  const arm = prof.concat(left);
+  const out = [];
+  for (let k = 0; k < 6; k++) {
+    const a = k * PI / 3, c = Math.cos(a), s = Math.sin(a);
+    for (const [x, y] of arm) out.push([x * c - y * s, x * s + y * c]);
+    // hub arc to next arm
+    const a0 = Math.atan2(arm[arm.length - 1][1], arm[arm.length - 1][0]) + a, a1 = Math.atan2(arm[0][1], arm[0][0]) + a + PI / 3;
+    for (let t = 1; t < 4; t++) { const aa = a0 + (a1 - a0) * t / 4; out.push([Math.cos(aa) * rh, Math.sin(aa) * rh]); }
+  }
+  const holes = [circle(0, 0, .1 * R, 6).map(([x, y]) => [x, y])];
+  for (let k = 0; k < 6; k++) { const a = PI / 2 + k * PI / 3; holes.push(circle(Math.cos(a) * .17 * R, Math.sin(a) * .17 * R, .035 * R, 8)); }
+  return { outer: ccw(out), holes };
+}
+function twigPoly() {
+  const c = x => .12 * Math.sin(x * 1.1), w = x => .2 - .042 * x;
+  const top = x => c(x) + w(x) / 2, bot = x => c(x) - w(x) / 2;
+  const p = [];
+  for (let x = 0; x <= 1.45; x += .15) p.push([x, top(x)]);
+  const fb = [1.5, top(1.5)], u = [Math.cos(.8), Math.sin(.8)];
+  p.push([1.45, top(1.45)], [fb[0] + u[0] * .85 - .03, fb[1] + u[1] * .85 + .02], [fb[0] + u[0] * .92, fb[1] + u[1] * .92], [1.6, top(1.6) - .01]);
+  for (let x = 1.65; x <= 2.8; x += .15) p.push([x, top(x)]);
+  p.push([2.92, c(2.92)]);
+  for (let x = 2.8; x >= 0; x -= .15) p.push([x, bot(x)]);
+  return ccw(p);
+}
+function bowPoly() {
+  let right = [[0, .32]];
+  right = right.concat(bez([0, .32], [.5, .62], [1.2, 1.45], [1.85, 1.18]));
+  right = right.concat(bez([1.85, 1.18], [2.35, .95], [2.25, .12], [1.78, -.04]));
+  right = right.concat(bez([1.78, -.04], [1.3, -.2], [.7, -.12], [.32, -.14]));
+  right.push([1.08, -1.28], [.8, -1.08], [.58, -1.4], [.1, -.36], [0, -.36]);
+  const R = right.slice().reverse();
+  const L = right.map(([x, y]) => [-x, y]).slice(1, -1);
+  return ccw(R.concat(L));
+}
+
+const DESIGNS = {
+  presents: () => {
+    const roles = {
+      card: { name: 'Card', paper: { color: 'cranberry' } },
+      lining: { name: 'Inside sheet', paper: { color: 'cream' } },
+      box1: { name: 'Bottom gift', paper: { color: 'cream', pattern: 'stripe', ink: '#9b2232' }, patterned: true },
+      box2: { name: 'Middle gift', paper: { color: 'cranberry', pattern: 'dots' }, patterned: true },
+      box3: { name: 'Top gift', paper: { color: 'pine', pattern: 'trellis' }, patterned: true },
+      ribbon: { name: 'Ribbon & bow', paper: { color: 'gold' } },
+      stars: { name: 'Stars', paper: { color: 'gold' } },
+    };
+    const inset = .7, liner = plainLiner('lining', inset);
+    const w = liner.w, h = liner.h;
+    const boxes = [{ d: 4.0, y0: 1.0, y1: 5.0 }, { d: 3.0, y0: 5.0, y1: 8.0 }, { d: 2.1, y0: 8.0, y1: 10.2 }];
+    // inside sheet with the gift strips cut into it
+    const notch = [[0, boxes[0].y0]];
+    boxes.forEach(b => notch.push([-b.d, b.y0], [-b.d, b.y1]));
+    notch.push([0, boxes[2].y1]);
+    const Lp = [[-w, 0], [0, 0], ...notch, [0, h], [-w, h]];
+    const Rp = Lp.map(([x, y]) => [-x, y]).reverse();
+    liner.panels = [{ poly: Lp }, { poly: Rp, parent: 0, hinge: 0 }];
+    boxes.forEach(b => {
+      liner.panels.push({ poly: rect(-b.d, b.y0, 0, b.y1), parent: 0, hinge: -b.d });
+      liner.panels.push({ poly: rect(0, b.y0, b.d, b.y1), parent: liner.panels.length - 1, hinge: 0 });
+    });
+    liner.fold = c => { const f = [0, c.crease]; boxes.forEach(() => f.push(c.crease, -c.crease)); return f; };
+    liner.slits = [
+      [[-boxes[0].d, boxes[0].y0], [boxes[0].d, boxes[0].y0]],
+      [[-4.0, 5.0], [4.0, 5.0]], [[-3.0, 8.0], [3.0, 8.0]],
+      [[-boxes[2].d, boxes[2].y1], [boxes[2].d, boxes[2].y1]],
+    ];
+    const pieces = [basePiece('card'), liner];
+    boxes.forEach((b, i) => {
+      const A = 2 + i * 2, B = A + 1, m = .15, bh = b.y1 - b.y0 - 2 * m;
+      pieces.push(vfold('wrap' + i, 'box' + (i + 1), rect(-b.d + m, 0, b.d - m, bh), { host: 'liner', panel: A, x: 0, y: b.y0 + m, layer: 1, crease: ['liner', B] }));
+      const rw = .32;
+      pieces.push(flat('ribA' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'liner', panel: A, x: -b.d / 2, y: b.y0 + m, layer: 2 }));
+      pieces.push(flat('ribB' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'liner', panel: B, x: b.d / 2, y: b.y0 + m, layer: 2 }));
+    });
+    pieces.push(vfold('bow', 'ribbon', tf(bowPoly(), (x, y) => [x * .82, y * .82]), { host: 'liner', panel: 6, x: 0, y: boxes[2].y1 - .45, layer: 3, crease: ['liner', 7] }));
+    [[-8.1, 11.6, 1.35, 0], [-9.0, 6.6, .95, 1], [-7.6, 2.2, 1.1, 0], [8.3, 12.0, 1.2, 1], [9.1, 7.0, 1.0, 0], [7.9, 2.3, 1.2, 1]].forEach(([x, y, R], i) => {
+      pieces.push(flat('star' + i, 'stars', star(0, 0, R, R * .45, 5, PI / 2 + (i - 2.5) * .12), { host: 'liner', panel: x < 0 ? 0 : 1, x: x + (x < 0 ? inset : -inset) * 0, y: y - inset, layer: 1 }));
+    });
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
+  },
+
+  tree: () => {
+    const roles = {
+      card: { name: 'Card', paper: { color: 'cranberry' } },
+      lining: { name: 'Inside sheet', paper: { color: 'snow' } },
+      tree: { name: 'Tree', paper: { color: 'pine' } },
+      trunk: { name: 'Trunk', paper: { color: 'kraft' } },
+      star: { name: 'Star', paper: { color: 'gold' } },
+      flakes: { name: 'Snowflakes', paper: { color: 'snow' } },
+    };
+    const liner = plainLiner('lining', .7);
+    const pieces = [basePiece('card'), liner];
+    pieces.push(prism('trunk', 'trunk', 1.0, .9, 3.0, { host: 'liner', panel: 0, x: 0, y: .5, layer: 1, crease: ['liner', 1] }));
+    // [distance of glue tab from the spine, height, top]
+    const tiers = [[5.4, 2.7, 6.0], [4.4, 2.5, 7.8], [3.4, 2.3, 9.5], [2.5, 2.1, 11.0], [1.6, 1.9, 12.3], [.9, 1.6, 13.4]];
+    tiers.forEach(([s, h, yTop], i) => pieces.push(tier('tier' + i, 'tree', s, 1.0 - i * .05, h, .55 - i * .04, yTop)));
+    pieces.push(prism('starmount', 'star', 1.0, .7, .9, { host: 'liner', panel: 0, x: 0, y: 12.7, layer: 1, crease: ['liner', 1] }));
+    const sp = pieces[pieces.length - 1];
+    pieces.push(vfold('star', 'star', star(0, 0, 1.5, .64), { host: 'starmount', panel: 1, x: 0, y: .75, layer: 1, crease: ['starmount', 2] }));
+    [[-8.0, 11.2, 1.9, 4], [8.2, 10.4, 1.6, 9], [-9.0, 5.2, 1.1, 13], [8.9, 3.9, 1.25, 21]].forEach(([x, y, R, sd], i) => {
+      const f = snowflakePoly(R, sd);
+      pieces.push(flat('flake' + i, 'flakes', f.outer, { host: 'liner', panel: x < 0 ? 0 : 1, x, y, layer: 1 }, f.holes));
+    });
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
+  },
+
+  snowman: () => {
+    const roles = {
+      card: { name: 'Card', paper: { color: 'winter' } },
+      ground: { name: 'Snowbank', paper: { color: 'snow' } },
+      body: { name: 'Snowman', paper: { color: 'snow' } },
+      hat: { name: 'Hat', paper: { color: 'ink' } },
+      scarf: { name: 'Scarf & hat band', paper: { color: 'scarlet' } },
+      nose: { name: 'Carrot nose', paper: { color: 'tangerine' } },
+      twigs: { name: 'Twig arms', paper: { color: 'cocoa' } },
+      flakes: { name: 'Snowflakes', paper: { color: 'snow' } },
+    };
+    const pieces = [basePiece('card')];
+    // snowbank: soft drifts across the bottom
+    const g = [[-CW, 0], [CW, 0]];
+    for (let x = CW; x >= -CW - 1e-6; x -= .3) g.push([x, 2.55 + .55 * Math.sin(x * .42 + 1.2) + .28 * Math.sin(x * 1.07 + .4) + .12 * Math.cos(x * 2.3)]);
+    pieces.push(vfold('ground', 'ground', ccw(g), { host: 'base', panel: 0, x: 0, y: 0, layer: 1, crease: ['base', 1] }));
+    // body silhouette: two overlapping circles (like the paper template)
+    const c1 = 4.5, r1 = 2.9, c2 = 8.5, r2 = 2.05;
+    const yi = (c1 + c2) / 2 + (r2 * r2 - r1 * r1) / (2 * (c1 - c2)), xi = Math.sqrt(r1 * r1 - (yi - c1) ** 2);
+    const body = [];
+    const t2 = Math.atan2(yi - c2, xi), t1 = Math.atan2(yi - c1, xi);
+    for (let k = 0; k <= 40; k++) { const a = t2 + (PI - 2 * t2) * k / 40; body.push([Math.cos(a) * r2, c2 + Math.sin(a) * r2]); }
+    for (let k = 1; k < 56; k++) { const a = PI - t1 + (PI + 2 * t1) * k / 56; body.push([Math.cos(a) * r1, c1 + Math.sin(a) * r1]); }
+    const n = 5;
+    for (let i = 0; i < n; i++) pieces.push(leaf('body' + i, 'body', ccw(body), i, n, 2));
+    const hy = c2 + r2 + 1.5, hr = 1.6;
+    pieces.push(vfold('head', 'body', circle(0, 0, hr), { host: 'base', panel: 0, x: 0, y: hy, layer: 1, crease: ['base', 1] }, {
+      decals: [[0, -.52, .38, .12, inkMat], [1, .52, .38, .12, inkMat], [0, -.98, -.22, .26, blushMat], [1, .98, -.22, .26, blushMat],
+        ...[-2, -1, 0, 1, 2].map(k => [k < 0 ? 0 : 1, k * .25 + (k === 0 ? .001 : 0), -.55 + Math.abs(k) * .09 - (k === 0 ? 0 : 0), .065, inkMat])],
+    }));
+    pieces.push(flat('nose', 'nose', ccw([[0, -.17], [.25, -.17], [1.15, -.03], [1.17, .02], [.25, .17], [0, .17]]), { host: 'head', panel: 1, x: .08, y: -.02, layer: 1 }));
+    const hat = [[-1.75, 0], [1.75, 0], [1.75, .34], [1.12, .34], [1.06, 1.85], [-1.06, 1.85], [-1.12, .34], [-1.75, .34]];
+    pieces.push(vfold('hat', 'hat', ccw(hat), { host: 'base', panel: 0, x: 0, y: hy + hr - .45, layer: 2, crease: ['base', 1] }));
+    pieces.push(vfold('band', 'scarf', rect(-1.11, 0, 1.11, .32), { host: 'hat', panel: 0, x: 0, y: .36, layer: 1, crease: ['hat', 1] }));
+    const sc = ccw([[-1.62, .12], [-.8, .0], [0, -.04], [.7, -.02], [.95, 0], [2.3, -.95], [2.43, -.73], [2.55, -.98], [2.7, -.62], [1.5, .12], [1.62, .2], [1.6, .62], [.8, .72], [0, .74], [-.8, .7], [-1.6, .62]]);
+    pieces.push(vfold('scarf', 'scarf', sc, { host: 'base', panel: 0, x: 0, y: hy - hr - .12, layer: 3, crease: ['base', 1] }));
+    const tw = twigPoly();
+    const twR = tf(tw, (x, y) => { const a = .42; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; });
+    pieces.push(flat('twigR', 'twigs', ccw(twR), { host: 'base', panel: 1, x: r2 + .05, y: c2 + .1, layer: 1 }));
+    pieces.push(flat('twigL', 'twigs', ccw(twR.map(([x, y]) => [-x, y])), { host: 'base', panel: 0, x: -r2 - .05, y: c2 + .1, layer: 1 }));
+    [[-7.4, 11.9, 2.3, 4], [7.6, 11.3, 2.0, 9], [-8.4, 5.9, 1.25, 13]].forEach(([x, y, R, sd], i) => {
+      const f = snowflakePoly(R, sd);
+      pieces.push(flat('flake' + i, 'flakes', f.outer, { host: 'base', panel: x < 0 ? 0 : 1, x, y, layer: 1 }, f.holes));
+    });
+    // white gel-pen snow dots on the card itself
+    const r = rng(42), dots = [];
+    for (let k = 0; k < 400 && dots.length < 70; k++) {
+      const x = (r() * 2 - 1) * (CW - .5), y = 3.6 + r() * (CH - 4.1);
+      if (Math.abs(x) < 4.3 && y < 15.6) continue;
+      if (Math.hypot(x + 7.4, y - 11.9) < 2.7 || Math.hypot(x - 7.6, y - 11.3) < 2.4 || Math.hypot(x + 8.4, y - 5.9) < 1.6) continue;
+      if (Math.abs(x) > 2 && Math.abs(x) < 5.6 && Math.abs(y - 9.2) < 1.6) continue;
+      if (dots.some(([a, b]) => Math.hypot(a - x, b - y) < .9)) continue;
+      dots.push([x, y]);
+    }
+    pieces[0].decals = dots.map(([x, y]) => [x < 0 ? 0 : 1, x, y, .05 + r() * .045, gelMat]);
+    return { roles, pieces, display: { stand: 0, theta: PI * .93 } };
+  },
+};
+
+/* =====================================================================
+   Building a design into the scene
+   ===================================================================== */
+let D = null;            // the live design
+const S = { theta: PI / 2, stand: 1, sym: 1, baseDash: 0, mode: 'assembled', busy: false };
+const PLIE = new THREE.Vector3(0, MATH + .004, 8), PSTAND = new THREE.Vector3(0, MATH, -3);
+
+const dashMatBase = new THREE.MeshBasicMaterial({ color: '#3b332d', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const printMat = new THREE.MeshBasicMaterial({ color: '#3a322c', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const gapMat = new THREE.MeshBasicMaterial({ color: '#140f0c', transparent: true, opacity: .82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+const glowMat = new THREE.MeshBasicMaterial({ color: '#ffbe73', transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+const sparkTex = (() => { const c = makeCanvas(128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(.18, 'rgba(255,220,160,.9)'); g.addColorStop(.5, 'rgba(255,160,80,.25)'); g.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+
+function build(name) {
+  const def = DESIGNS[name]();
+  const design = { name, def, roles: def.roles, pieces: [], byId: {}, sheets: [], root: new THREE.Group(), display: def.display };
+  scene.add(design.root);
+  for (const k in def.roles) def.roles[k].mats = makeRoleMats(def.roles[k].paper);
+  // pack pieces onto sheets of their paper
+  layoutSheets(design, def.pieces);
+  for (const pd of def.pieces) {
+    const p = { def: pd, id: pd.id, e: 0, m: 1, group: new THREE.Group(), pivots: [], folds: [], dash: null };
+    p.group.matrixAutoUpdate = false;
+    design.root.add(p.group);
+    const mats = def.roles[pd.role].mats, uvo = pd._uvo || [0, 0];
+    pd.panels.forEach((pn, i) => {
+      const pivot = new THREE.Group(), hinge = pn.hinge || 0, ph = pn.parent == null ? 0 : (pd.panels[pn.parent].hinge || 0);
+      pivot.position.x = hinge - ph;
+      (pn.parent == null ? p.group : p.pivots[pn.parent]).add(pivot);
+      const mesh = new THREE.Mesh(paperGeo(pn.poly, pn.holes || [], T, uvo), [mats.front, mats.back, mats.edge]);
+      mesh.position.x = -hinge; mesh.castShadow = mesh.receiveShadow = true;
+      pivot.add(mesh); p.pivots.push(pivot);
+    });
+    // crease marks (valley = dashes, mountain = dash-dot)
+    const disp = { phi: PI / 2, theta: PI / 2, crease: PI / 2 };
+    const fa = pd.fold(disp);
+    p.dash = dashMatBase.clone();
+    pd.panels.forEach((pn, i) => {
+      if (pn.parent == null) return;
+      const ys = creaseSpans(pd.panels[pn.parent].poly, pn.poly, pn.hinge);
+      const segs = [];
+      for (const [y0, y1] of ys) segs.push(...dashSegs([pn.hinge, y0], [pn.hinge, y1], .32, .18, fa[i] < 0));
+      pn._crease = { spans: ys, mountain: fa[i] < 0 };
+      if (!segs.length) return;
+      const m = new THREE.Mesh(ribbonGeo(segs, .04, T + .002), p.dash); m.position.x = -pn.hinge; m.renderOrder = 2;
+      p.pivots[i].add(m);
+    });
+    for (const [pi, x, y, r, mat] of pd.decals || []) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), mat);
+      m.position.set(x - (pd.panels[pi].hinge || 0), y, T + .0025); m.renderOrder = 1;
+      p.pivots[pi].add(m);
+    }
+    design.pieces.push(p); design.byId[p.id] = p;
+  }
+  // mounts: where each piece sits on its host
+  for (const p of design.pieces) {
+    const mt = p.def.mount; if (!mt) continue;
+    const host = design.byId[mt.host], o = new THREE.Object3D();
+    const hh = host.def.panels[mt.panel].hinge || 0;
+    o.userData.x0 = mt.x - hh;
+    o.position.set(mt.x - hh, mt.y, (mt.layer || 1) * LAYER);
+    if (mt.rotZ) o.rotation.z = mt.rotZ;
+    host.pivots[mt.panel].add(o);
+    p.mount = o; p.host = host;
+    p.crease = mt.crease ? design.byId[mt.crease[0]].pivots[mt.crease[1]] : null;
+  }
+  buildSheets(design);
+  return design;
+}
+// where along x=hinge the two panels share an edge
+function creaseSpans(pa, pb, x) {
+  const spans = [];
+  const onX = p => Math.abs(p[0] - x) < 1e-6;
+  for (let i = 0; i < pb.length; i++) { const a = pb[i], b = pb[(i + 1) % pb.length]; if (onX(a) && onX(b)) spans.push([Math.min(a[1], b[1]), Math.max(a[1], b[1])]); }
+  return spans.filter(([a, b]) => b - a > .05);
+}
+
+/* ---------------- sheets: one per paper, pieces packed like a printed template ---------------- */
+const SHEET_MAX = [25.4, 18.8], MARGIN = 1.0, GAP = .7;
+function layoutSheets(design, defs) {
+  const byRole = {};
+  for (const pd of defs) (byRole[pd.role] = byRole[pd.role] || []).push(pd);
+  const sheets = [];
+  for (const role in byRole) {
+    const list = byRole[role].slice().sort((a, b) => bbox([b.outline.outer]).h - bbox([a.outline.outer]).h);
+    let sheet = null, sx = 0, sy = 0, rowH = 0;
+    const newSheet = () => { sheet = { role, items: [], w: 0, h: 0 }; sheets.push(sheet); sx = 0; sy = 0; rowH = 0; };
+    newSheet();
+    for (const pd of list) {
+      const bb = bbox([pd.outline.outer]);
+      if (sx > 0 && sx + bb.w > SHEET_MAX[0]) { sx = 0; sy += rowH + GAP; rowH = 0; }
+      if (sy > 0 && sy + bb.h > SHEET_MAX[1]) newSheet();
+      const ox = MARGIN + sx - bb.x0, oy = MARGIN + sy - bb.y0;
+      sheet.items.push({ pd, ox, oy });
+      pd._uvo = [ox + sheets.length * 3.1, oy + sheets.length * 1.7]; pd._sheet = sheet; pd._ox = ox; pd._oy = oy;
+      sheet.uvo = [sheets.length * 3.1, sheets.length * 1.7];
+      sx += bb.w + GAP; rowH = Math.max(rowH, bb.h);
+      sheet.w = Math.max(sheet.w, sx - GAP + 2 * MARGIN); sheet.h = Math.max(sheet.h, sy + rowH + 2 * MARGIN);
+    }
+  }
+  // arrange on the mat: card sheet in the centre, the rest in columns either side
+  const base = sheets.find(s => s.items.some(i => i.pd.isBase));
+  const rest = sheets.filter(s => s !== base).sort((a, b) => b.w * b.h - a.w * a.h);
+  // base sheet placed so the flat card sits exactly at the assembly spot
+  base.x = -(base.items[0].ox); base.y = -base.items[0].oy; base.rot = 0;
+  const bx0 = base.x, bx1 = base.x + base.w, cols = [];
+  const colGap = 1.5, maxColH = Math.max(base.h * 1.45, ...rest.map(s => s.h));
+  const r = rng(design.name.length * 31);
+  const sideW = { '-1': 0, '1': 0 };
+  for (const sh of rest) {
+    let best = null;
+    for (const c of cols) if (c.h + sh.h + colGap <= maxColH && (!best || c.h < best.h)) best = c;
+    if (!best) {
+      const side = sideW[-1] <= sideW[1] ? -1 : 1;
+      best = { side, items: [], h: -colGap, w: 0 };
+      cols.push(best);
+    }
+    best.items.push(sh); best.h += sh.h + colGap;
+    const ow = best.w; best.w = Math.max(best.w, sh.w); sideW[best.side] += best.w - ow + (ow ? 0 : colGap * 1.4);
+  }
+  for (const side of [-1, 1]) {
+    let edge = side < 0 ? bx0 - colGap * 1.4 : bx1 + colGap * 1.4;
+    for (const c of cols.filter(c => c.side === side)) {
+      let y = base.y + base.h / 2 + c.h / 2;
+      for (const sh of c.items) {
+        y -= sh.h;
+        sh.x = side < 0 ? edge - c.w + (c.w - sh.w) / 2 : edge + (c.w - sh.w) / 2;
+        sh.y = y; sh.rot = (r() - .5) * .06;
+        y -= colGap;
+      }
+      edge += side * (c.w + colGap * 1.4);
+    }
+  }
+  design.sheets = sheets;
+  const bb = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+  for (const s of sheets) { bb.x0 = Math.min(bb.x0, s.x); bb.y0 = Math.min(bb.y0, s.y); bb.x1 = Math.max(bb.x1, s.x + s.w); bb.y1 = Math.max(bb.y1, s.y + s.h); }
+  design.bounds = bb;
+}
+// sheet frame: flat (u,v) on the sheet -> world, lying face up on the mat.
+// The card's lying pose maps flat (x,y) to world (x, -y) around PLIE.
+function sheetMatrix(sh) {
+  const m = new THREE.Matrix4();
+  const cx = sh.x + sh.w / 2, cy = sh.y + sh.h / 2;
+  m.makeTranslation(PLIE.x + cx, PLIE.y, PLIE.z - cy);
+  m.multiply(new THREE.Matrix4().makeRotationY(sh.rot));
+  m.multiply(new THREE.Matrix4().makeRotationX(-PI / 2));
+  m.multiply(new THREE.Matrix4().makeTranslation(-sh.w / 2, -sh.h / 2, 0));
+  return m;
+}
+function buildSheets(design) {
+  for (const sh of design.sheets) {
+    const role = design.roles[sh.role];
+    sh.matrix = sheetMatrix(sh);
+    sh.group = new THREE.Group(); sh.group.matrixAutoUpdate = false; sh.group.matrix.copy(sh.matrix);
+    design.root.add(sh.group);
+    const holes = [], bits = [], contours = [];
+    for (const it of sh.items) {
+      const o = shift(it.pd.outline.outer, it.ox, it.oy);
+      holes.push(o); contours.push({ pts: o, closed: true });
+      for (const h of it.pd.outline.holes) { const hh = shift(h, it.ox, it.oy); bits.push(hh); contours.push({ pts: hh, closed: true }); }
+      for (const [a, b] of it.pd.slits || []) contours.push({ pts: [[a[0] + it.ox, a[1] + it.oy], [b[0] + it.ox, b[1] + it.oy]], closed: false });
+      it.pd._layout = sh.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(it.ox, it.oy, 0));
+    }
+    // the leftover paper around the pieces
+    const scrapMats = { front: role.mats.front.clone(), back: role.mats.back.clone(), edge: role.mats.edge.clone() };
+    for (const k in scrapMats) { scrapMats[k].transparent = true; }
+    sh.scrapMats = scrapMats;
+    sh.scrap = new THREE.Group(); sh.group.add(sh.scrap);
+    const sm = new THREE.Mesh(paperGeo(rect(0, 0, sh.w, sh.h), holes, T, sh.uvo), [scrapMats.front, scrapMats.back, scrapMats.edge]);
+    sm.castShadow = sm.receiveShadow = true; sh.scrap.add(sm);
+    for (const b of bits) { const bm = new THREE.Mesh(paperGeo(b, [], T, sh.uvo), [scrapMats.front, scrapMats.back, scrapMats.edge]); bm.castShadow = bm.receiveShadow = true; sh.scrap.add(bm); }
+    // printed cut line, the cut itself, and the bright tip of the blade
+    const path = [];
+    for (const c of contours) { const rs = resample(c.pts, c.closed, .09); for (let i = 1; i < rs.length; i++) path.push([rs[i - 1], rs[i]]); path.push(null); }
+    const segs = path.filter(Boolean);
+    sh.path = segs;
+    sh.printLine = new THREE.Mesh(ribbonGeo(segs, .035, T + .003), printMat); sh.printLine.renderOrder = 3;
+    sh.gapLine = new THREE.Mesh(ribbonGeo(segs, .03, T + .0035), gapMat); sh.gapLine.renderOrder = 4;
+    sh.glowLine = new THREE.Mesh(ribbonGeo(segs, .07, T + .004), glowMat); sh.glowLine.renderOrder = 5;
+    sh.spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    sh.spark.scale.set(1.3, 1.3, 1);
+    sh.group.add(sh.printLine, sh.gapLine, sh.glowLine, sh.spark);
+    sh.cut = 1; sh.away = 1;
+  }
+}
+
+/* =====================================================================
+   Pose & per-frame kinematics
+   ===================================================================== */
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _s1 = new THREE.Vector3(), _m = new THREE.Matrix4();
+const qX = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
+const qY = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+function cardMatrix(out) {
+  const th = S.theta, a = (PI - th) / 2;
+  const lie = qX(-PI / 2).multiply(qY(S.sym * a));
+  const dispTh = D.display.theta;
+  const yaw = (PI / 2) * (1 - clamp(th / dispTh, 0, 1));
+  const stand = qY(yaw + a);
+  const q = lie.clone().slerp(stand, S.stand);
+  const p = PLIE.clone().lerp(PSTAND, S.stand); p.y += Math.sin(PI * S.stand) * 6;
+  out.compose(p, q, new THREE.Vector3(1, 1, 1));
+  return out;
+}
+function updatePieces() {
+  const phi = PI - S.theta;
+  for (const p of D.pieces) {
+    const pd = p.def;
+    // where am I? blend between glued-on and lying on my sheet
+    if (pd.isBase) { cardMatrix(p.group.matrix); p.m = 1; }
+    else {
+      const k = easeSoft(p.e);
+      p.m = 1 - smooth(.08, .85, p.e);
+      // mount shift: layered paper straddling a crease sits where the offset planes meet
+      if (p.crease) {
+        const c = p.crease.userData.fold || 0;
+        p.mount.position.x = p.mount.userData.x0 - (pd.mount.layer || 1) * LAYER * clamp(Math.tan(c / 2), -8, 8);
+      }
+      if (pd.mount.rot) { const c = p.crease ? p.crease.userData.fold || 0 : phi; p.mount.rotation.y = pd.mount.rot({ theta: PI - c }); }
+      p.mount.updateMatrixWorld(true);
+      if (k <= 0) p.group.matrix.copy(p.mount.matrixWorld);
+      else {
+        p.mount.matrixWorld.decompose(_v1, _q1, _s1);
+        pd._layout.decompose(_v2, _q2, _s1);
+        const lift = p.flyLift != null ? p.flyLift : 7;
+        _v1.lerp(_v2, k); _v1.y += Math.sin(PI * k) * lift;
+        _q1.slerp(_q2, k);
+        p.group.matrix.compose(_v1, _q1, _s1.set(1, 1, 1));
+      }
+    }
+    // fold the creases
+    const crease = pd.isBase ? phi : (p.crease ? p.crease.userData.fold || 0 : phi);
+    const fa = pd.fold({ phi, crease, theta: PI - crease });
+    for (let i = 1; i < p.pivots.length; i++) {
+      const f = (fa[i] || 0) * p.m;
+      p.pivots[i].userData.fold = f;
+      p.pivots[i].rotation.y = -f;
+    }
+    p.dash.opacity = .55 * (pd.isBase ? S.baseDash : 1 - p.m);
+    p.dash.visible = p.dash.opacity > .01;
+    p.group.matrixWorldNeedsUpdate = true;
+    p.group.updateMatrixWorld(true);
+  }
+}
+function updateSheets() {
+  for (const sh of D.sheets) {
+    const vis = sh.away < 1;
+    sh.scrap.visible = vis;
+    const n = sh.path.length, cutN = Math.floor(sh.cut * n);
+    sh.printLine.visible = vis && cutN < n; sh.printLine.geometry.setDrawRange(cutN * 6, (n - cutN) * 6);
+    const showGap = sh.cut > 0 && sh.away < .4;
+    sh.gapLine.visible = showGap; sh.gapLine.geometry.setDrawRange(0, cutN * 6);
+    const cutting = sh.cut > 0 && sh.cut < 1;
+    sh.glowLine.visible = cutting; const tail = 26; sh.glowLine.geometry.setDrawRange(Math.max(0, cutN - tail) * 6, Math.min(tail, cutN) * 6);
+    sh.spark.visible = cutting;
+    if (cutting && n) { const s = sh.path[Math.min(n - 1, cutN)][1]; sh.spark.position.set(s[0], s[1], T + .25); const fl = 1.1 + Math.random() * .5; sh.spark.scale.set(fl, fl, 1); }
+    // scrap leaves: lifts, drifts outward and fades
+    const a = sh.away, k = easeIn(a);
+    const dir = sh.awayDir || [0, 1];
+    sh.scrap.position.set(dir[0] * k * 22, dir[1] * k * 22, Math.sin(Math.min(a, .5) * PI) * 1.2 + k * 2);
+    sh.scrap.rotation.z = k * .35 * (dir[0] >= 0 ? 1 : -1);
+    const op = 1 - smooth(.35, 1, a);
+    for (const k2 in sh.scrapMats) { sh.scrapMats[k2].opacity = op; sh.scrapMats[k2].depthWrite = op > .98; }
+    printMat.opacity = .62;
+  }
+}
+
+/* =====================================================================
+   Camera: gentle orbit around a target
+   ===================================================================== */
+const cam = { target: new THREE.Vector3(0, 7, 0), yaw: 0, pitch: .38, dist: 64 };
+let userYaw = 0, userPitch = 0, userZoom = 1, lastInteract = 0;
+function viewFor(mode) {
+  if (mode === 'exploded') {
+    const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, w = b.x1 - b.x0 + 8, h = b.y1 - b.y0 + 6;
+    const desk = innerWidth > 860;
+    // usable screen area: clear of the paper panel and the dock
+    const uw = innerWidth - (desk ? 330 : 30), uh = innerHeight - (desk ? 190 : 330);
+    const pitch = 1.2, fov = camera.fov * PI / 180, k = 2 * Math.tan(fov / 2);
+    const ppcm = Math.min(uw / w, uh / (h * Math.sin(pitch)));
+    const dist = innerHeight / ppcm / k;
+    const offX = desk ? (330 / 2) / ppcm : 0, offY = desk ? (-10) / ppcm : (60 / ppcm);
+    return { target: new THREE.Vector3(PLIE.x + cx + offX, MATH, PLIE.z - cy - offY), yaw: 0, pitch, dist };
+  }
+  const mobile = innerWidth < 860, aspect = innerWidth / innerHeight;
+  const f = aspect < 1 ? .72 / Math.max(aspect, .45) : 1;
+  if (D.display.stand) return { target: new THREE.Vector3(mobile ? 0 : 1.5, 7.2, -1.2), yaw: -.08, pitch: .36, dist: 62 * f };
+  return { target: new THREE.Vector3(mobile ? 0 : 1.5, 1, .8), yaw: -.05, pitch: .98, dist: 66 * f };
+}
+function applyCamera(t) {
+  const yaw = cam.yaw + userYaw + (S.mode === 'assembled' && !S.busy ? Math.sin(t * .00023) * .06 * clamp((t - lastInteract - 2500) / 3000, 0, 1) : 0);
+  const pitch = clamp(cam.pitch + userPitch, .08, 1.48), dist = cam.dist * userZoom;
+  camera.position.set(cam.target.x + Math.sin(yaw) * Math.cos(pitch) * dist, cam.target.y + Math.sin(pitch) * dist, cam.target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(cam.target);
+}
+function moveCamera(to, dur) {
+  const from = { target: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+  const uy = userYaw, up = userPitch, uz = userZoom;
+  return tween(dur, k => {
+    cam.target.lerpVectors(from.target, to.target, k);
+    cam.yaw = lerp(from.yaw, to.yaw, k); cam.pitch = lerp(from.pitch, to.pitch, k); cam.dist = lerp(from.dist, to.dist, k);
+    userYaw = lerp(uy, 0, k); userPitch = lerp(up, 0, k); userZoom = lerp(uz, 1, k);
+  }, easeIO);
+}
+(() => {
+  let drag = null;
+  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); lastInteract = performance.now(); hideHint(); });
+  canvas.addEventListener('pointermove', e => {
+    if (!drag) return;
+    userYaw -= (e.clientX - drag.x) * .005; userPitch += (e.clientY - drag.y) * .004;
+    userYaw = clamp(userYaw, -1.3, 1.3); userPitch = clamp(userPitch, -.5, .9);
+    drag = { x: e.clientX, y: e.clientY }; lastInteract = performance.now();
+  });
+  const end = () => { drag = null; canvas.classList.remove('drag'); };
+  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); userZoom = clamp(userZoom * Math.exp(e.deltaY * .001), .45, 1.8); lastInteract = performance.now(); }, { passive: false });
+})();
+
+/* =====================================================================
+   Tweens & choreography
+   ===================================================================== */
+const tweens = new Set();
+let speed = 1;
+function tween(dur, fn, ease = easeIO) { return new Promise(res => { const tw = { t: 0, dur: dur * (reduceMotion ? .35 : 1), fn, ease, res }; tweens.add(tw); }); }
+const wait = d => tween(d, () => { });
+function stepTweens(dt) {
+  for (const tw of [...tweens]) {
+    tw.t += dt * speed; const k = Math.min(1, tw.t / tw.dur);
+    tw.fn(tw.ease(k), k);
+    if (k >= 1) { tweens.delete(tw); tw.res(); }
+  }
+}
+const assemblyOrder = () => D.pieces.filter(p => !p.def.isBase);
+async function takeApart() {
+  S.busy = true; setUI();
+  const disp = D.display;
+  const th0 = S.theta, st0 = S.stand, sy0 = S.sym;
+  // lay the card down flat and open
+  await Promise.all([
+    moveCamera(viewFor('exploded'), 2.0),
+    tween(1.6, k => { S.theta = lerp(th0, PI, k); S.stand = lerp(st0, 0, k); S.sym = lerp(sy0, 0, k); S.baseDash = k; }),
+  ]);
+  // each piece lifts off, unfolds and settles on its sheet
+  const order = assemblyOrder().reverse();
+  const fl = order.map((p, i) => wait(i * .085).then(() => { p.flyLift = 5 + Math.random() * 3; return tween(1.15, k => { p.e = k; }, easeIO); }));
+  await Promise.all(fl);
+  // the uncut paper slides back around them
+  for (const sh of D.sheets) setAwayDir(sh);
+  await Promise.all(D.sheets.map((sh, i) => wait(i * .07).then(() => tween(.8, k => { sh.away = 1 - k; sh.cut = 1 - k; }, easeOut))));
+  S.mode = 'exploded'; S.busy = false; setUI();
+}
+async function assemble() {
+  S.busy = true; setUI();
+  for (const sh of D.sheets) setAwayDir(sh);
+  // cut every sheet: a glowing blade traces the printed lines
+  const order = D.sheets.slice().sort((a, b) => (b.items.some(i => i.pd.isBase) ? 1 : 0) - (a.items.some(i => i.pd.isBase) ? 1 : 0));
+  await Promise.all(order.map((sh, i) => wait(i * .2).then(async () => {
+    const len = sh.path.length * .09;
+    await tween(clamp(.7 + len * .012, 1.0, 2.2), k => { sh.cut = k; }, easeSoft);
+    await tween(1.0, k => { sh.away = k; }, t => t);
+  })));
+  // pieces lift, fold and glue themselves on, in the order you'd build it
+  const ps = assemblyOrder();
+  const desk = innerWidth > 860;
+  moveCamera({ target: new THREE.Vector3(desk ? 4 : 0, MATH + 2, 1.5), yaw: -.12, pitch: .78, dist: (desk ? 74 : 96) }, 2.4);
+  await Promise.all(ps.map((p, i) => wait(i * (ps.length > 14 ? .16 : .24)).then(() => { p.flyLift = 6 + Math.random() * 4; return tween(1.25, k => { p.e = 1 - k; }, easeIO); })));
+  await wait(.25);
+  // close the card to press everything flat ...
+  await tween(1.25, k => { S.theta = lerp(PI, .03, k); S.baseDash = 1 - k; }, easeIO);
+  await wait(.2);
+  const disp = D.display;
+  if (disp.stand) {
+    // ... stand it up ...
+    await Promise.all([tween(1.3, k => { S.stand = k; S.sym = k; }, easeIO), moveCamera(viewFor('assembled'), 1.6)]);
+  } else {
+    await Promise.all([moveCamera(viewFor('assembled'), 1.4), wait(.3)]);
+  }
+  // ... and open it. The pop-up blooms.
+  await openCard(disp.theta, 2.1);
+  S.mode = 'assembled'; S.busy = false; setUI();
+}
+async function openCard(target, dur) {
+  const th0 = S.theta, sy0 = S.sym;
+  await tween(dur, k => { S.theta = lerp(th0, target, k); S.sym = lerp(sy0, 1, Math.min(1, k * 1.4)); }, t => {
+    // ease out with a soft paper overshoot
+    const c1 = 1.05, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  });
+  document.getElementById('openRange').value = 100;
+}
+function setAwayDir(sh) {
+  const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
+  let dx = sh.x + sh.w / 2 - cx, dy = sh.y + sh.h / 2 - cy; const L = Math.hypot(dx, dy);
+  if (sh.items.some(i => i.pd.isBase)) { dx = 0; dy = -1; } else if (L < 1) { dx = 0; dy = 1; } else { dx /= L; dy /= L; }
+  // into sheet-local axes (sheet rotation is tiny)
+  sh.awayDir = [dx, dy];
+}
+
+/* ---------------- switching designs ---------------- */
+function disposeDesign(d) {
+  scene.remove(d.root);
+  d.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  for (const k in d.roles) { const m = d.roles[k].mats; m.front.dispose(); m.back.dispose(); m.edge.dispose(); m.tex.dispose(); }
+  for (const sh of d.sheets) for (const k in sh.scrapMats) sh.scrapMats[k].dispose();
+  for (const p of d.pieces) p.dash.dispose();
+}
+function enterAssembled(d, closed) {
+  for (const p of d.pieces) p.e = 0;
+  for (const sh of d.sheets) { sh.cut = 1; sh.away = 1; }
+  S.stand = d.display.stand; S.sym = 1; S.baseDash = 0; S.theta = closed ? .03 : d.display.theta;
+  const b = d.bounds;
+  buildMat(Math.max(b.x1 - b.x0 + 4.5, 40), Math.max(b.y1 - b.y0 + 4.5, 30), PLIE.x + (b.x0 + b.x1) / 2, PLIE.z - (b.y0 + b.y1) / 2);
+}
+async function switchDesign(name) {
+  if (S.busy || (D && D.name === name)) return;
+  S.busy = true; setUI();
+  if (S.mode === 'assembled') await tween(.9, k => { S.theta = lerp(D.display.theta, .03, k); }, easeIO);
+  const old = D, slide = new THREE.Vector3();
+  if (S.mode === 'assembled') await tween(.7, k => { old.root.position.x = -easeIn(k) * 70; }, t => t);
+  disposeDesign(old);
+  D = build(name); S.mode = 'assembled';
+  enterAssembled(D, true); renderRoles();
+  D.root.position.x = 70;
+  await Promise.all([tween(.9, k => { D.root.position.x = 70 * (1 - k); }, easeOut), moveCamera(viewFor('assembled'), 1.1)]);
+  await openCard(D.display.theta, 1.9);
+  S.busy = false; setUI();
+}
+
+/* =====================================================================
+   UI
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const PALETTE = ['cranberry', 'scarlet', 'blush', 'tangerine', 'gold', 'cream', 'snow', 'kraft', 'cocoa', 'forest', 'pine', 'sage', 'sky', 'winter', 'midnight', 'ink', 'silver', 'ruby'];
+function swatchBg(id) {
+  const P = PAPERS[id];
+  if (P.glitter) return `radial-gradient(circle at 35% 30%, ${mixHex(P.hex, '#ffffff', .6)}, ${P.hex} 45%, ${mixHex(P.hex, '#000000', .35)})`;
+  return P.hex;
+}
+const patThumbs = {};
+function patThumb(pattern, color, ink) {
+  const key = pattern + color + ink; if (patThumbs[key]) return patThumbs[key];
+  const c = paperTile({ color, pattern, ink }, 256, true), s = makeCanvas(64, 44); s.getContext('2d').drawImage(c, 0, 0, 96, 96, 0, 0, 64, 44);
+  return patThumbs[key] = s.toDataURL();
+}
+function renderRoles() {
+  const box = $('roles'); box.innerHTML = '';
+  for (const key in D.roles) {
+    const role = D.roles[key], div = document.createElement('div'); div.className = 'role';
+    const lbl = document.createElement('div'); lbl.className = 'lbl';
+    lbl.innerHTML = `${role.name}<span>${PAPERS[role.paper.color].name}${role.paper.pattern && role.paper.pattern !== 'plain' ? ' · ' + role.paper.pattern : ''}</span>`;
+    div.appendChild(lbl);
+    if (role.patterned) {
+      const pt = document.createElement('div'); pt.className = 'pt';
+      for (const pat of PATTERNS) {
+        const b = document.createElement('button'); b.setAttribute('aria-label', pat + ' pattern');
+        b.style.backgroundImage = `url(${patThumb(pat, role.paper.color, role.paper.ink || inkFor(role.paper.color))})`;
+        if ((role.paper.pattern || 'plain') === pat) b.className = 'on';
+        b.onclick = () => { role.paper.pattern = pat; refreshRole(key); };
+        pt.appendChild(b);
+      }
+      div.appendChild(pt);
+    }
+    const sw = document.createElement('div'); sw.className = 'sw';
+    for (const id of PALETTE) {
+      if (role.patterned && PAPERS[id].glitter) continue;
+      const b = document.createElement('button'); b.style.background = swatchBg(id); b.title = PAPERS[id].name; b.setAttribute('aria-label', PAPERS[id].name);
+      if (role.paper.color === id) b.className = 'on';
+      b.onclick = () => { role.paper.color = id; role.paper.ink = null; refreshRole(key); };
+      sw.appendChild(b);
+    }
+    div.appendChild(sw); box.appendChild(div);
+  }
+}
+function refreshRole(key) {
+  const role = D.roles[key];
+  applyPaper(role.mats, role.paper);
+  for (const sh of D.sheets) if (sh.role === key) {
+    for (const k of ['front', 'back', 'edge']) {
+      const src = role.mats[k], dst = sh.scrapMats[k];
+      dst.map = src.map; dst.normalMap = src.normalMap; dst.normalScale = src.normalScale; dst.roughnessMap = src.roughnessMap;
+      dst.metalness = src.metalness; dst.roughness = src.roughness; dst.color.copy(src.color); dst.envMapIntensity = src.envMapIntensity; dst.needsUpdate = true;
+    }
+  }
+  renderRoles();
+}
+function setUI() {
+  const busy = S.busy;
+  $('toggleBtn').disabled = busy; $('printBtn').disabled = busy;
+  for (const b of document.querySelectorAll('#styles button')) { b.disabled = busy; const on = D && b.dataset.style === D.name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  $('toggleLbl').textContent = S.mode === 'exploded' ? 'Fold it together' : 'Take apart';
+  const showOpen = S.mode === 'assembled' && !busy;
+  $('openCtl').hidden = !showOpen; $('openSep').hidden = !showOpen;
+}
+$('toggleBtn').onclick = () => { if (S.busy) return; hideHint(); S.mode === 'assembled' ? takeApart() : assemble(); };
+for (const b of document.querySelectorAll('#styles button')) b.onclick = () => switchDesign(b.dataset.style);
+$('openRange').oninput = e => {
+  if (S.busy || S.mode !== 'assembled') return;
+  const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
+};
+$('printBtn').onclick = e => { e.stopPropagation(); $('printPop').hidden = !$('printPop').hidden; };
+document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
+for (const b of document.querySelectorAll('#printPop button')) b.onclick = () => { $('printPop').hidden = true; printTemplates(b.dataset.print === 'color'); };
+if (innerWidth <= 860) $('papers').classList.add('collapsed');
+$('papersHead').onclick = () => { if (innerWidth <= 860) $('papers').classList.toggle('collapsed'); };
+function hideHint() { $('hint').style.opacity = 0; }
+addEventListener('keydown', e => { if (e.key === ' ' && S.busy) { speed = 4; } });
+addEventListener('keyup', e => { if (e.key === ' ') speed = 1; });
+
+/* =====================================================================
+   Printable templates: one true-scale page per sheet of paper
+   ===================================================================== */
+function svgPath(pts, closed = true) { return 'M' + pts.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + (closed ? 'Z' : ''); }
+function printTemplates(color) {
+  const pages = [];
+  D.sheets.forEach((sh, si) => {
+    const role = D.roles[sh.role], H = sh.h, pid = 'pt' + si;
+    const fy = p => [p[0], H - p[1]];       // svg y grows downward
+    let defs = '', fill = 'none';
+    if (color) {
+      const tile = paperTile(role.paper, 512, true).toDataURL();
+      defs = `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${TILE}" height="${TILE}"><image href="${tile}" width="${TILE}" height="${TILE}" preserveAspectRatio="none"/></pattern>`;
+      fill = `url(#${pid})`;
+    }
+    let body = '';
+    // placement guides from pieces glued onto this sheet's pieces
+    for (const it of sh.items) {
+      const O = p => fy([p[0] + it.ox, p[1] + it.oy]);
+      const pd = it.pd;
+      const holes = pd.outline.holes.map(h => svgPath(h.map(O))).join('');
+      body += `<path d="${svgPath(pd.outline.outer.map(O))}${holes}" fill="${fill}" fill-rule="evenodd" stroke="#222" stroke-width=".03"/>`;
+      for (const t of pd.tabs || []) body += `<path d="${svgPath(t.map(O))}" fill="rgba(0,0,0,.06)" stroke="none"/>`;
+      for (const p2 of D.pieces) {
+        const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
+        const gs = p2.def.guides ? (p2.def.guideAbs ? p2.def.guides : p2.def.guides.map(g => shift(g, m.x, m.y))) : [shift(p2.def.outline.outer, m.x, m.y)];
+        for (const g of gs) body += `<path d="${svgPath(g.map(O))}" fill="none" stroke="#999" stroke-width=".025" stroke-dasharray=".06 .14" stroke-linecap="round"/>`;
+      }
+      for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
+        const a = O([pn.hinge, y0]), b = O([pn.hinge, y1]);
+        body += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#444" stroke-width=".025" stroke-dasharray="${pn._crease.mountain ? '.35 .12 .04 .12' : '.3 .18'}"/>`;
+      }
+      for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); body += `<path d="M${A[0]} ${A[1]}L${B[0]} ${B[1]}" stroke="#222" stroke-width=".03"/>`; }
+    }
+    pages.push(`<section><header><i style="background:${color ? swatchBg(role.paper.color) : '#fff'}"></i>${role.name} <span>${PAPERS[role.paper.color].name}</span></header>
+      <svg xmlns="http://www.w3.org/2000/svg" width="${sh.w}cm" height="${sh.h}cm" viewBox="0 0 ${sh.w} ${sh.h}"><defs>${defs}</defs>
+      <rect x="0" y="0" width="${sh.w}" height="${sh.h}" fill="none" stroke="#ccc" stroke-width=".02" stroke-dasharray=".2 .2"/>${body}</svg></section>`);
+  });
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Pop-up card templates</title><style>
+    @page{size:letter landscape;margin:.45in}
+    body{margin:0;font:11px system-ui,sans-serif;color:#333}
+    section{page-break-after:always;break-after:page}
+    section:last-child{page-break-after:auto}
+    header{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-weight:600}
+    header span{font-weight:400;color:#777}
+    header i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
+    .key{display:flex;gap:18px;color:#666;margin-bottom:10px}.key b{display:inline-block;width:26px;border-top:1.5px solid #222;vertical-align:middle;margin-right:6px}
+    .key b.v{border-top-style:dashed}.key b.g{border-top:1.5px dotted #999}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  </style></head><body><div class="key"><span><b></b>cut</span><span><b class="v"></b>fold</span><span><b class="g"></b>glue here</span></div>${pages.join('')}</body></html>`;
+  const fr = document.createElement('iframe');
+  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(fr);
+  fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
+  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 4000); }, 350);
+}
+
+/* =====================================================================
+   Loop
+   ===================================================================== */
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', () => { resize(); if (!S.busy) { const v = viewFor(S.mode); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist; } });
+let last = performance.now();
+function frame(t) {
+  const dt = Math.min(.05, (t - last) / 1000); last = t;
+  stepTweens(dt);
+  updatePieces(); updateSheets();
+  applyCamera(t);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+resize();
+D = build('presents');
+enterAssembled(D, true);
+renderRoles(); setUI();
+{ const v = viewFor('assembled'); cam.target.copy(v.target); cam.yaw = v.yaw + .25; cam.pitch = v.pitch + .1; cam.dist = v.dist * 1.15; }
+requestAnimationFrame(frame);
+(async () => {
+  S.busy = true; setUI();
+  await wait(.3);
+  $('veil').classList.add('gone');
+  await Promise.all([moveCamera(viewFor('assembled'), 2.6), wait(.5).then(() => openCard(D.display.theta, 2.2))]);
+  S.busy = false; setUI();
+  window.__ready = true;
+})();
+window.__S = S; window.__dbg = { get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v };
+</script>
+</body>
+</html>
