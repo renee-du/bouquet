@@ -731,7 +731,7 @@ function leaf(id, role, poly, i, n, layer) {
 }
 
 function snowflakePoly(R, seed) {
-  // chunky and simple, so it can be cut with ordinary scissors: wide arms, one pair of branches, no inner holes
+  // chunky and simple, so it can be cut by hand: wide arms, one pair of branches, a single centre window
   const r = rng(seed), hw = .11 * R, rh = .3 * R;
   const br = [[.48 + r() * .06, .25 + r() * .04]], bw = .075 * R;
   const prof = [[hw, Math.sqrt(rh * rh - hw * hw)]];
@@ -755,7 +755,10 @@ function snowflakePoly(R, seed) {
     const a0 = Math.atan2(arm[arm.length - 1][1], arm[arm.length - 1][0]) + a, a1 = Math.atan2(arm[0][1], arm[0][0]) + a + PI / 3;
     for (let t = 1; t < 4; t++) { const aa = a0 + (a1 - a0) * t / 4; out.push([Math.cos(aa) * rh, Math.sin(aa) * rh]); }
   }
-  return { outer: ccw(out), holes: [] };
+  // one hexagonal window in the middle, big enough to cut with a craft knife
+  const hr = Math.max(.17 * R, .24), hole = [];
+  for (let k = 0; k < 6; k++) { const aa = PI / 2 + k * PI / 3; hole.push([Math.cos(aa) * hr, Math.sin(aa) * hr]); }
+  return { outer: ccw(out), holes: [hole] };
 }
 function twigPoly() {
   const c = x => .12 * Math.sin(x * 1.1), w = x => .2 - .042 * x;
