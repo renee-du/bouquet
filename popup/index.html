@@ -226,9 +226,8 @@ const PAPERS = {
   winter:    { name: 'Winter blue', hex: '#2b5fae' },
   midnight:  { name: 'Midnight', hex: '#1f2c4f' },
   ink:       { name: 'Black', hex: '#1f1d21' },
-  gold:      { name: 'Gold glitter', hex: '#c99a3a', glitter: true },
-  silver:    { name: 'Silver glitter', hex: '#b9bcc4', glitter: true },
-  ruby:      { name: 'Ruby glitter', hex: '#a11b2b', glitter: true },
+  gold:      { name: 'Golden yellow', hex: '#e2a72e' },
+  silver:    { name: 'Grey', hex: '#9b9a97' },
 };
 const PATTERNS = ['plain', 'stripe', 'dots', 'gingham'];
 
@@ -461,6 +460,23 @@ function star(cx, cy, R, r, k = 5, rot = PI / 2) { const p = []; for (let i = 0;
 function bez(p0, p1, p2, p3, n = 14) { const o = []; for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; o.push([u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]); } return o; }
 const tf = (p, f) => p.map(([x, y]) => f(x, y));
 const shift = (p, dx, dy) => p.map(([x, y]) => [x + dx, y + dy]);
+// a piece glued across a host's crease folds the way that crease folds (a wrap over a mountain is a mountain)
+function realFold(pd, all, disp) {
+  const mc = pd.mount && pd.mount.crease;
+  if (!mc) return pd.fold(disp);
+  const host = all.find(q => q.id === mc[0]);
+  const hf = host ? realFold(host, all, disp)[mc[1]] : disp.crease;
+  return pd.fold({ ...disp, crease: hf });
+}
+function clipY(poly, yMax) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ia = a[1] <= yMax, ib = b[1] <= yMax;
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (yMax - a[1]) / (b[1] - a[1]); out.push([a[0] + (b[0] - a[0]) * t, yMax]); }
+  }
+  return out;
+}
 function clipX(poly, keepLeft, x0 = 0) {
   const out = [], inside = p => keepLeft ? p[0] <= x0 + 1e-9 : p[0] >= x0 - 1e-9;
   for (let i = 0; i < poly.length; i++) {
@@ -624,37 +640,107 @@ function drawStringLights(x, PX, ob) {
     for (let i = 0; i < pins.length - 1; i++) if (i !== 2) swags.push([pins[i], ry, pins[i + 1], ry, 1.5]);
   }
   const pt = (s, t) => { const [ax, ay, bx, by, sag] = s; return [ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t)]; };
-  const ink = '#2c2620';
-  x.lineCap = x.lineJoin = 'round';
-  // the wire: two slightly different sketchy passes
-  for (const s of swags) for (let pass = 0; pass < 2; pass++) {
-    x.beginPath(); x.strokeStyle = ink; x.globalAlpha = pass ? .55 : .9; x.lineWidth = (pass ? .028 : .04) * PX;
-    const n = 60, ph = r() * 9;
-    for (let k = 0; k <= n; k++) {
-      const [px, py] = pt(s, k / n), j = Math.sin(k * .7 + ph) * .025 + (r() - .5) * .018 + (pass ? .03 : 0);
-      k ? x.lineTo(X(px), Y(py + j)) : x.moveTo(X(px), Y(py + j));
+  const ink = '#2a231d';
+  const R = () => r() - .5;
+  // ---- real-media marks ----------------------------------------------------------------
+  // ink/pencil: the stroke is a trail of tiny overlapping dabs, each with its own size and
+  // density, so edges are ragged, pressure swells and fades, and the nib skips now and then
+  const inkLine = (pts, w, col = ink, alpha = .9, grain = .45) => {
+    const p1 = r() * 9, p2 = r() * 9;
+    let L = 0; const seg = [];
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); L += d; }
+    x.fillStyle = col;
+    let acc = 0, i = 0, inSeg = 0;
+    const step = Math.max(.45, w * PX * .18);
+    for (let d = 0; d <= L; d += step) {
+      while (i < seg.length - 1 && inSeg + seg[i] < d) { inSeg += seg[i]; i++; }
+      const f = seg[i] ? (d - inSeg) / seg[i] : 0, t = d / L;
+      const px = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, py = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f;
+      const taper = Math.min(1, t * 8 + .2, (1 - t) * 6 + .15);
+      const pr = (.7 + .22 * Math.sin(t * 6 + p1) + .14 * Math.sin(t * 19 + p2)) * taper;
+      if (r() < grain * .12) continue;                               // nib skips
+      x.globalAlpha = alpha * (1 - grain + grain * r()) * Math.min(1, pr + .2);
+      x.beginPath(); x.arc(px + R() * w * PX * .35, py + R() * w * PX * .35, Math.max(.35, w * PX * .5 * pr * (.75 + r() * .4)), 0, PI * 2); x.fill();
     }
-    x.stroke();
+    x.globalAlpha = 1;
+  };
+  // a blob outline wobbling around a base shape
+  const wobble = (pts, amt, seed) => pts.map(([a, b], i) => [a + Math.sin(i * .83 + seed) * amt + R() * amt * .5, b + Math.cos(i * .61 + seed * 1.3) * amt + R() * amt * .5]);
+  const poly = q => { x.beginPath(); q.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); };
+  // watercolour wash: many thin transparent layers of a shifting shape, darker where pigment
+  // pools at the rim, a few blooms of granulation inside
+  const wash = (shape, col, alpha, amt, layers = 6) => {
+    x.fillStyle = col; x.strokeStyle = col;
+    for (let l = 0; l < layers; l++) {
+      const q = wobble(shape, amt, r() * 20);
+      x.globalAlpha = alpha / layers * 1.6; poly(q); x.fill();
+      x.globalAlpha = alpha * .35 / layers; x.lineWidth = amt * .9; poly(q); x.stroke();
+    }
+    const bb = shape.reduce((m, [a, b]) => [Math.min(m[0], a), Math.min(m[1], b), Math.max(m[2], a), Math.max(m[3], b)], [1e9, 1e9, -1e9, -1e9]);
+    x.save(); poly(shape); x.clip();
+    for (let k = 0; k < 40; k++) { x.globalAlpha = alpha * (.15 + r() * .25); x.beginPath(); x.arc(bb[0] + r() * (bb[2] - bb[0]), bb[1] + r() * (bb[3] - bb[1]), .4 + r() * 1.1, 0, PI * 2); x.fill(); }
+    x.restore(); x.globalAlpha = 1;
+  };
+  const circle = (cx, cy, rad, n = 36) => Array.from({ length: n }, (_, i) => { const a = i / n * PI * 2; return [cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]; });
+
+  // ---- the wire --------------------------------------------------------------------------
+  for (const s of swags) {
+    const ph = r() * 9, ph2 = r() * 9, n = 90;
+    const line = (off, a = 0, b = 1) => Array.from({ length: n + 1 }, (_, k) => {
+      const t = a + (b - a) * k / n, [px, py] = pt(s, t);
+      return [X(px), Y(py + Math.sin(t * 9 + ph) * .03 + Math.sin(t * 41 + ph2) * .01 + off(t))];
+    });
+    inkLine(line(() => 0), .042);
+    const a = r() * .3, b = a + .35 + r() * .4;                         // the pen goes back over part of it
+    inkLine(line(t => .025 * Math.sin(t * 5 + ph), a, b), .028, ink, .5, .7);
   }
-  x.globalAlpha = 1;
-  for (const ry of rows) for (const pxv of pins) { x.fillStyle = ink; x.beginPath(); x.arc(X(pxv), Y(ry), .07 * PX, 0, PI * 2); x.fill(); }
-  // bulbs hanging off the wire, each with a soft glow, a scribbled outline and a highlight
+  // pins: a quick loop of the pen
+  for (const ry of rows) for (const pxv of pins) {
+    const c = [X(pxv), Y(ry)], q = [];
+    for (let k = 0; k <= 26; k++) { const a = k / 26 * PI * 2.4 + 1, rr = (.055 + .02 * Math.sin(k * 1.3)) * PX; q.push([c[0] + Math.cos(a) * rr, c[1] + Math.sin(a) * rr * .85]); }
+    inkLine(q, .035);
+  }
+
+  // ---- bulbs ---------------------------------------------------------------------------
+  const bz = (a, b, c, d, t) => { const m = 1 - t; return m * m * m * a + 3 * m * m * t * b + 3 * m * t * t * c + t * t * t * d; };
+  const bulbShape = u => {
+    const q = [], segs = [[-.08, .14, -.21, .3, -.18, .58, 0, .62], [0, .62, .18, .58, .21, .3, .08, .14]];
+    for (const g of segs) for (let k = 0; k < 40; k++) { const t = k / 40; q.push([bz(g[0], g[2], g[4], g[6], t) * u, bz(g[1], g[3], g[5], g[7], t) * u]); }
+    return q;
+  };
   let ci = 0;
   for (const s of swags) {
     const len = Math.hypot(s[2] - s[0], s[3] - s[1]) + s[4], n = Math.max(3, Math.round(len / .95));
     for (let k = 1; k < n; k++) {
       const t = k / n, [px, py] = pt(s, t), [qx, qy] = pt(s, Math.min(1, t + .01));
       const slope = Math.atan2(qy - py, qx - px), col = cols[ci++ % cols.length], u = PX;
-      x.save(); x.translate(X(px), Y(py)); x.rotate(-slope * .35 + (r() - .5) * .45);
-      const g = x.createRadialGradient(0, .38 * u, 0, 0, .38 * u, .7 * u); g.addColorStop(0, col + '55'); g.addColorStop(1, col + '00');
-      x.fillStyle = g; x.beginPath(); x.arc(0, .38 * u, .7 * u, 0, PI * 2); x.fill();
-      x.fillStyle = '#3b4a3f'; x.strokeStyle = ink; x.lineWidth = .025 * u;
-      x.beginPath(); x.rect(-.07 * u, 0, .14 * u, .14 * u); x.fill(); x.stroke();
-      const bulb = () => { x.beginPath(); x.moveTo(-.08 * u, .14 * u); x.bezierCurveTo(-.2 * u, .3 * u, -.17 * u, .58 * u, 0, .62 * u); x.bezierCurveTo(.17 * u, .58 * u, .2 * u, .3 * u, .08 * u, .14 * u); x.closePath(); };
-      bulb(); x.fillStyle = col; x.fill();
-      x.strokeStyle = ink; x.lineWidth = .03 * u; x.translate((r() - .5) * .02 * u, (r() - .5) * .02 * u); bulb(); x.stroke();
-      x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = .035 * u;
-      x.beginPath(); x.moveTo(-.07 * u, .26 * u); x.quadraticCurveTo(-.1 * u, .38 * u, -.06 * u, .47 * u); x.stroke();
+      x.save(); x.translate(X(px), Y(py)); x.rotate(-slope * .35 + R() * .45);
+      // glow: a pale, uneven watercolour bloom, not centred exactly on the bulb
+      wash(circle(R() * .06 * u, (.4 + R() * .05) * u, (.32 + r() * .07) * u), col, .2, .045 * u, 5);
+      // a few pencil ticks of light
+      const nr = 3 + (r() < .5 ? 1 : 0), a0 = r() * PI * 2;
+      for (let j = 0; j < nr; j++) {
+        const a = a0 + j * PI * 2 / nr + R() * .8, r0 = (.42 + r() * .05) * u, r1 = r0 + (.11 + r() * .07) * u;
+        inkLine([[Math.cos(a) * r0, .38 * u + Math.sin(a) * r0], [Math.cos(a + R() * .1) * r1, .38 * u + Math.sin(a) * r1]], .02, col, .7, .4);
+      }
+      // the bulb: watercolour, laid a little off the line, deeper colour pooled on one side
+      const sh = bulbShape(u), dx = R() * .05 * u, dy = R() * .03 * u;
+      wash(sh.map(([a, b]) => [a + dx, b + dy]), col, .95, .006 * u, 4);
+      x.save(); poly(sh.map(([a, b]) => [a + dx, b + dy])); x.clip();
+      wash(circle(.12 * u, .45 * u, .13 * u), col, .5, .02 * u, 3);
+      x.restore();
+      // highlight: paper left showing — a soft dab of white
+      x.fillStyle = '#fffaf0'; x.globalAlpha = .55;
+      poly(wobble([[-.09 * u, .25 * u], [-.06 * u, .24 * u], [-.05 * u, .4 * u], [-.08 * u, .45 * u], [-.11 * u, .36 * u]], .006 * u, r() * 9)); x.fill();
+      x.globalAlpha = 1;
+      // socket: scribbled in with the pen
+      const zz = []; for (let z = 0; z <= 6; z++) zz.push([(-.07 + z * .023) * u + R() * .01 * u, (z % 2 ? .14 : .01) * u]);
+      inkLine(zz, .03, '#3b4a3f', .85, .5);
+      inkLine([[-.08 * u, .0], [.075 * u, -.012 * u], [.08 * u, .15 * u], [-.07 * u, .16 * u], [-.085 * u, .02 * u]], .026);
+      // outline drawn in two strokes that meet and overlap rather than one closed loop
+      const ol = bulbShape(u).map(([a, b], i, q) => [a + Math.sin(i / q.length * PI * 4 + ci) * .007 * u, b + Math.cos(i / q.length * PI * 6 + ci) * .006 * u]), m = Math.floor(ol.length * (.45 + r() * .1));
+      inkLine(ol.slice(0, m + 3), .034);
+      inkLine(ol.slice(m - 1).concat(ol.slice(0, 2)), .03, ink, .85);
       x.restore();
     }
   }
@@ -664,7 +750,7 @@ function vfold(id, role, poly, mount, extra = {}) {
   const A = clipX(poly, true), B = clipX(poly, false);
   return Object.assign({
     id, role, panels: [{ poly: A }, { poly: B, parent: 0, hinge: 0 }], fold: c => [0, c.crease],
-    mount, outline: { outer: poly, holes: [] },
+    mount, outline: { outer: poly, holes: [] }, ticks: true,
   }, extra);
 }
 function flat(id, role, poly, mount, holes = [], extra = {}) {
@@ -719,7 +805,7 @@ function tier(id, role, s, w, h, fringe, yTop) {
     id, role, panels, fold: c => folds(c.theta), pleat: true,
     mount: { host: 'liner', panel: 0, x: -s, y: yTop, layer: 1, rotZ: PI, crease: ['liner', 1] },
     outline: { outer: ccw(outer), holes: [] }, tabs,
-    guides: [rect(-s - w, yTop - h, -s, yTop), rect(s, yTop - h, s + w, yTop)], guideAbs: true,
+    guides: [rect(-s - w, yTop - h, -s, yTop), rect(s, yTop - h, s + w, yTop)], guideAbs: true, guideLabel: String(+id.replace(/\D/g, '') + 1),
   };
 }
 // honeycomb leaf: the whole body silhouette, folded in half, fanned around the spine
@@ -742,9 +828,9 @@ function leaf(id, role, poly, i, n, layer) {
 function snowflakePoly(R, seed) {
   // chunky and simple, so it can be cut by hand: wide arms, one pair of branches, a single centre window
   const r = rng(seed), hw = .11 * R, rh = .3 * R;
-  const br = [[.48 + r() * .06, .25 + r() * .04]], bw = .075 * R;
+  const br = [[.48 + r() * .06, .2 + r() * .04]], bw = .075 * R;
   const prof = [[hw, Math.sqrt(rh * rh - hw * hw)]];
-  const ba = PI * 2 / 9, d = [Math.sin(ba), Math.cos(ba)], nl = [Math.cos(ba), -Math.sin(ba)];   // 40°: branches stay inside their own wedge
+  const ba = PI / 6, d = [Math.sin(ba), Math.cos(ba)], nl = [Math.cos(ba), -Math.sin(ba)];   // 30°: leaves a cuttable gap to the next arm's branch
   for (const [yb, l] of br) {
     const y = yb * R, L = l * R;
     prof.push([hw, y - bw / Math.sin(ba)]);
@@ -765,12 +851,12 @@ function snowflakePoly(R, seed) {
     for (let t = 1; t < 4; t++) { const aa = a0 + (a1 - a0) * t / 4; out.push([Math.cos(aa) * rh, Math.sin(aa) * rh]); }
   }
   // one hexagonal window in the middle, big enough to cut with a craft knife
-  const hr = Math.max(.17 * R, .24), hole = [];
+  const hr = Math.max(.15 * R, .24), hole = [];
   for (let k = 0; k < 6; k++) { const aa = PI / 2 + k * PI / 3; hole.push([Math.cos(aa) * hr, Math.sin(aa) * hr]); }
   return { outer: ccw(out), holes: [hole] };
 }
 function twigPoly() {
-  const c = x => .12 * Math.sin(x * 1.1), w = x => .2 - .042 * x;
+  const c = x => .12 * Math.sin(x * 1.1), w = x => .3 - .045 * x;
   const top = x => c(x) + w(x) / 2, bot = x => c(x) - w(x) / 2;
   const p = [];
   for (let x = 0; x <= 1.45; x += .15) p.push([x, top(x)]);
@@ -786,7 +872,7 @@ function bowPoly() {
   right = right.concat(bez([0, .32], [.5, .62], [1.2, 1.45], [1.85, 1.18]));
   right = right.concat(bez([1.85, 1.18], [2.35, .95], [2.25, .12], [1.78, -.04]));
   right = right.concat(bez([1.78, -.04], [1.3, -.2], [.7, -.12], [.32, -.14]));
-  right.push([1.08, -1.28], [.8, -1.08], [.58, -1.4], [.1, -.36], [0, -.36]);
+  right.push([1.08, -1.28], [.8, -1.08], [.5, -1.45], [.04, -.55], [0, -.55]);   // tails wide enough to cut and not tear
   const R = right.slice().reverse();
   const L = right.map(([x, y]) => [-x, y]).slice(1, -1);
   return ccw(R.concat(L));
@@ -818,24 +904,38 @@ const DESIGNS = {
       liner.panels.push({ poly: rect(0, b.y0, b.d, b.y1), parent: liner.panels.length - 1, hinge: 0 });
     });
     liner.fold = c => { const f = [0, c.crease]; boxes.forEach(() => f.push(c.crease, -c.crease)); return f; };
-    liner.slits = [
-      [[-boxes[0].d, boxes[0].y0], [boxes[0].d, boxes[0].y0]],
-      [[-4.0, 5.0], [4.0, 5.0]], [[-3.0, 8.0], [3.0, 8.0]],
-      [[-boxes[2].d, boxes[2].y1], [boxes[2].d, boxes[2].y1]],
-    ];
+    // each shared edge is cut across the wider of the two strips it separates
+    liner.slits = [[[-boxes[0].d, boxes[0].y0], [boxes[0].d, boxes[0].y0]]];
+    for (let i = 0; i < boxes.length - 1; i++) { const d = Math.max(boxes[i].d, boxes[i + 1].d); liner.slits.push([[-d, boxes[i].y1], [d, boxes[i].y1]]); }
+    liner.slits.push([[-boxes[2].d, boxes[2].y1], [boxes[2].d, boxes[2].y1]]);
+    // the strip's far fold (where it meets the right-hand page) isn't a hinge of the panel tree, so print it explicitly
+    liner.extraCreases = boxes.map(b => ({ a: [b.d, b.y0], b: [b.d, b.y1], mountain: false, panel: 1 }));
+    // glue the sheet down everywhere except behind the strips, or nothing can pop up
+    liner.guides = [liner.outline.outer];
+    liner.noGlue = boxes.map(b => rect(-b.d - .3, b.y0 - .3, b.d + .3, b.y1 + .3));
     const pieces = [basePiece('card'), liner];
     boxes.forEach((b, i) => {
       const A = 2 + i * 2, B = A + 1, m = .15, bh = b.y1 - b.y0 - 2 * m;
       pieces.push(vfold('wrap' + i, 'box' + (i + 1), rect(-b.d + m, 0, b.d - m, bh), { host: 'liner', panel: A, x: 0, y: b.y0 + m, layer: 1, crease: ['liner', B] }));
+      // ribbons and bow go onto the gift wrap itself, so their glue marks are printed where you'll see them
       const rw = .32;
-      pieces.push(flat('ribA' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'liner', panel: A, x: -b.d / 2, y: b.y0 + m, layer: 2 }));
-      pieces.push(flat('ribB' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'liner', panel: B, x: b.d / 2, y: b.y0 + m, layer: 2 }));
+      pieces.push(flat('ribA' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'wrap' + i, panel: 0, x: -b.d / 2, y: 0, layer: 1 }));
+      pieces.push(flat('ribB' + i, 'ribbon', rect(-rw, 0, rw, bh), { host: 'wrap' + i, panel: 1, x: b.d / 2, y: 0, layer: 1 }));
     });
-    pieces.push(vfold('bow', 'ribbon', tf(bowPoly(), (x, y) => [x * .82, y * .82]), { host: 'liner', panel: 6, x: 0, y: boxes[2].y1 - .45, layer: 3, crease: ['liner', 7] }));
-    [[-8.1, 11.6, 1.35, 0], [-9.0, 6.6, .95, 1], [-7.6, 2.2, 1.1, 0], [8.3, 12.0, 1.2, 1], [9.1, 7.0, 1.0, 0], [7.9, 2.3, 1.2, 1]].forEach(([x, y, R], i) => {
+    {
+      // only the knot and tails are glued (to the top gift's wrap); the loops stand free above the box,
+      // so the glue never reaches past the slit at the top of the strip
+      const b = boxes[2], bh = b.y1 - b.y0 - .3, by = bh - .3, bp = tf(bowPoly(), (x, y) => [x * .82, y * .82]);
+      pieces.push(vfold('bow', 'ribbon', bp, { host: 'wrap2', panel: 0, x: 0, y: by, layer: 2, crease: ['wrap2', 1] }, { guides: [clipY(bp, bh - by - .02)] }));
+    }
+    [[-8.1, 11.6, 1.35, 0], [-9.0, 6.6, .95, 1], [-9.6, 2.2, 1.1, 0], [8.3, 12.0, 1.2, 1], [9.1, 7.0, 1.0, 0], [9.6, 2.3, 1.2, 1]].forEach(([x, y, R], i) => {
       pieces.push(flat('star' + i, 'stars', star(0, 0, R, R * .45, 5, PI / 2 + (i - 2.5) * .12), { host: 'liner', panel: x < 0 ? 0 : 1, x: x + (x < 0 ? inset : -inset) * 0, y: y - inset, layer: 1 }));
     });
-    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
+      'Use card stock (160-220 gsm) for the card and the inside sheet. Score every fold line before folding.',
+      'Cut the slits in the inside sheet and fold each gift strip forward (valley folds at its sides, mountain fold at the spine).',
+      'Glue the inside sheet into the card, keeping glue off the hatched areas behind the strips. Then glue each wrap over its strip, and the ribbons and bow onto the wraps.',
+    ] };
   },
 
   tree: () => {
@@ -852,11 +952,17 @@ const DESIGNS = {
     pieces.push(prism('trunk', 'trunk', 1.0, .9, 3.0, { host: 'liner', panel: 0, x: 0, y: .5, layer: 1, crease: ['liner', 1] }));
     // [distance of glue tab from the spine, height, top]
     // glue tabs are spaced so no two tiers (or the star stand) share a glue spot
-    const tiers = [[5.7, 2.7, 5.6], [4.65, 2.5, 7.4], [3.65, 2.3, 9.1], [2.7, 2.1, 10.6], [1.8, 1.9, 11.9], [.95, 1.6, 13.0]];
+    const tiers = [[6.0, 2.7, 5.6], [4.85, 2.5, 7.4], [3.75, 2.3, 9.1], [2.7, 2.1, 10.6], [1.7, 1.9, 11.9], [.75, 1.6, 13.0]];   // 2 mm between neighbouring glue spots
     tiers.forEach(([s, h, yTop], i) => pieces.push(tier('tier' + i, 'tree', s, 1.0 - i * .05, h, .55 - i * .04, yTop)));
-    pieces.push(prism('starmount', 'star', .8, .6, .75, { host: 'liner', panel: 0, x: 0, y: 13.1, layer: 1, crease: ['liner', 1] }));
-    pieces.push(vfold('star', 'star', star(0, 0, 1.4, .6), { host: 'starmount', panel: 1, x: 0, y: .6, layer: 1, crease: ['starmount', 2] }));
-    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
+    // the star is narrower than the stand's faces, so its points never reach the stand's tabs or the inside sheet,
+    // and it sits high enough to clear the top tier as the card closes
+    pieces.push(prism('starmount', 'tree', 1.2, .6, 1.2, { host: 'liner', panel: 0, x: 0, y: 13.2, layer: 1, crease: ['liner', 1] }));
+    { const sp = star(0, 0, 1.05, .45); pieces.push(vfold('star', 'star', sp, { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { guides: [clipY(sp, 1.2 - .85 - .05)] })); }   // glue only the part on the stand
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
+      'Card stock for the card, inside sheet, trunk and star stand. Thinner paper (80-100 gsm) for the tiers, so the card still closes flat.',
+      'Glue the inside sheet into the card and the trunk over the spine. Pleat each tier along its folds and glue its end tabs on the matching numbered spots, points down, from tier 1 up.',
+      'Glue the star stand over the spine above tier 6, then fold the star and glue it over the stand\'s ridge.',
+    ] };
   },
 
   snowman: () => {
@@ -872,8 +978,9 @@ const DESIGNS = {
     };
     const pieces = [basePiece('card')];
     // snowbank: soft drifts across the bottom
-    const g = [[-CW, 0], [CW, 0]];
-    for (let x = CW; x >= -CW - 1e-6; x -= .3) g.push([x, 2.55 + .55 * Math.sin(x * .42 + 1.2) + .28 * Math.sin(x * 1.07 + .4) + .12 * Math.cos(x * 2.3)]);
+    // 2 mm in from the card's edges, so a wobbly cut never sticks out of the closed card
+    const g = [[-CW + .2, .2], [CW - .2, .2]];
+    for (let k = 0, n = Math.round((2 * CW - .4) / .3); k <= n; k++) { const x = CW - .2 - k * (2 * CW - .4) / n; g.push([x, 2.55 + .55 * Math.sin(x * .42 + 1.2) + .28 * Math.sin(x * 1.07 + .4) + .12 * Math.cos(x * 2.3)]); }
     pieces.push(vfold('ground', 'ground', ccw(g), { host: 'base', panel: 0, x: 0, y: 0, layer: 1, crease: ['base', 1] }));
     // body silhouette: two overlapping circles (like the paper template)
     const c1 = 4.5, r1 = 2.9, c2 = 8.5, r2 = 2.05;
@@ -884,7 +991,8 @@ const DESIGNS = {
     for (let k = 1; k < 56; k++) { const a = PI - t1 + (PI + 2 * t1) * k / 56; body.push([Math.cos(a) * r1, c1 + Math.sin(a) * r1]); }
     const n = 5;
     for (let i = 0; i < n; i++) pieces.push(leaf('body' + i, 'body', ccw(body), i, n, 2));
-    const hy = c2 + r2 + 1.5, hr = 1.6;
+    pieces.find(q => q.id === 'ground').alsoGuides = [ccw(body)];   // the bank covers the bottom of the body's outline on the card
+    const hy = c2 + r2 + 1.8, hr = 1.6;   // head and scarf sit just above the body's fan, never across it
     pieces.push(vfold('head', 'body', circle(0, 0, hr), { host: 'base', panel: 0, x: 0, y: hy, layer: 1, crease: ['base', 1] }, {
       decals: [[0, -.52, .38, .12, inkMat], [1, .52, .38, .12, inkMat], [0, -.98, -.22, .26, blushMat], [1, .98, -.22, .26, blushMat],
         ...[-2, -1, 0, 1, 2].map(k => [k < 0 ? 0 : 1, k * .25 + (k === 0 ? .001 : 0), -.55 + Math.abs(k) * .09 - (k === 0 ? 0 : 0), .065, inkMat])],
@@ -894,12 +1002,12 @@ const DESIGNS = {
     pieces.push(vfold('hat', 'hat', ccw(hat), { host: 'base', panel: 0, x: 0, y: hy + hr - .45, layer: 2, crease: ['base', 1] }));
     pieces.push(vfold('band', 'scarf', rect(-1.11, 0, 1.11, .32), { host: 'hat', panel: 0, x: 0, y: .36, layer: 1, crease: ['hat', 1] }));
     const sc = ccw([[-1.62, .12], [-.8, .0], [0, -.04], [.7, -.02], [.95, 0], [2.3, -.95], [2.43, -.73], [2.55, -.98], [2.7, -.62], [1.5, .12], [1.62, .2], [1.6, .62], [.8, .72], [0, .74], [-.8, .7], [-1.6, .62]]);
-    pieces.push(vfold('scarf', 'scarf', sc, { host: 'base', panel: 0, x: 0, y: hy - hr - .12, layer: 3, crease: ['base', 1] }));
+    pieces.push(vfold('scarf', 'scarf', sc, { host: 'base', panel: 0, x: 0, y: hy - hr - .01, layer: 3, crease: ['base', 1] }));
     const tw = twigPoly();
     const twR = tf(tw, (x, y) => { const a = .42; return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)]; });
-    pieces.push(flat('twigR', 'twigs', ccw(twR), { host: 'base', panel: 1, x: r2 + .05, y: c2 + .1, layer: 1 }));
-    pieces.push(flat('twigL', 'twigs', ccw(twR.map(([x, y]) => [-x, y])), { host: 'base', panel: 0, x: -r2 - .05, y: c2 + .1, layer: 1 }));
-    [[-7.4, 11.9, 2.3, 4], [7.6, 11.3, 2.0, 9], [-8.4, 5.9, 1.25, 13]].forEach(([x, y, R, sd], i) => {
+    pieces.push(flat('twigR', 'twigs', ccw(twR), { host: 'base', panel: 1, x: r2 + .1, y: c2 + .1, layer: 1 }));
+    pieces.push(flat('twigL', 'twigs', ccw(twR.map(([x, y]) => [-x, y])), { host: 'base', panel: 0, x: -r2 - .1, y: c2 + .1, layer: 1 }));
+    [[-7.4, 11.9, 2.3, 4], [7.6, 11.3, 2.0, 9], [-8.4, 5.9, 1.6, 13]].forEach(([x, y, R, sd], i) => {
       const f = snowflakePoly(R, sd);
       pieces.push(flat('flake' + i, 'flakes', f.outer, { host: 'base', panel: x < 0 ? 0 : 1, x, y, layer: 1 }, f.holes));
     });
@@ -908,13 +1016,17 @@ const DESIGNS = {
     for (let k = 0; k < 400 && dots.length < 70; k++) {
       const x = (r() * 2 - 1) * (CW - .5), y = 3.6 + r() * (CH - 4.1);
       if (Math.abs(x) < 4.3 && y < 15.6) continue;
-      if (Math.hypot(x + 7.4, y - 11.9) < 2.7 || Math.hypot(x - 7.6, y - 11.3) < 2.4 || Math.hypot(x + 8.4, y - 5.9) < 1.6) continue;
+      if (Math.hypot(x + 7.4, y - 11.9) < 2.7 || Math.hypot(x - 7.6, y - 11.3) < 2.4 || Math.hypot(x + 8.4, y - 5.9) < 2.0) continue;
       if (Math.abs(x) > 2 && Math.abs(x) < 5.6 && Math.abs(y - 9.2) < 1.6) continue;
       if (dots.some(([a, b]) => Math.hypot(a - x, b - y) < .9)) continue;
       dots.push([x, y]);
     }
     pieces[0].decals = dots.map(([x, y]) => [x < 0 ? 0 : 1, x, y, .05 + r() * .045, gelMat]);
-    return { roles, pieces, display: { stand: 1, theta: PI * .68 } };
+    return { roles, pieces, display: { stand: 1, theta: PI * .68 }, tips: [
+      'Glue the snowbank on first. Fold each body piece in half; glue body 1\'s left half on the left outline with its fold on the spine.',
+      'Glue the right half of each body piece to the left half of the next, folds lined up. Put glue on body 5\'s right half, close the card and press.',
+      'Add the head, hat (with its band), scarf, nose, arms and snowflakes. Draw the face and a few white snow dots with a gel pen.',
+    ] };
   },
 };
 
@@ -980,7 +1092,7 @@ function build(name) {
     });
     // crease marks (valley = dashes, mountain = dash-dot)
     const disp = { phi: PI / 2, theta: PI / 2, crease: PI / 2 };
-    const fa = pd.fold(disp);
+    const fa = realFold(pd, def.pieces, disp);
     p.dash = dashMatBase.clone();
     if (!pd.isBase) p.dash.clippingPlanes = design.clip;
     pd.panels.forEach((pn, i) => {
@@ -993,6 +1105,11 @@ function build(name) {
       const m = new THREE.Mesh(ribbonGeo(segs, .055, T + .002), p.dash); m.position.x = -pn.hinge; m.renderOrder = 2;
       p.pivots[i].add(m);
     });
+    for (const ec of pd.extraCreases || []) {
+      const segs = dashSegs(ec.a, ec.b, .32, .18, ec.mountain), hx = pd.panels[ec.panel].hinge || 0;
+      const m = new THREE.Mesh(ribbonGeo(segs, .055, T + .002), p.dash); m.position.x = -hx; m.renderOrder = 2;
+      p.pivots[ec.panel].add(m);
+    }
     // highlight outline: every cut edge of every panel (not the creases between panels)
     p.hl = [];
     pd.panels.forEach((pn, i) => {
@@ -1040,6 +1157,30 @@ function build(name) {
         for (let k = 0; k < uv.count; k++) uv.setXY(k, (b.x0 + uv.getX(k) * b.w - ob.x0) / ob.w, (b.y0 + uv.getY(k) * b.h - ob.y0) / ob.h);
         const m = new THREE.Mesh(g, mat); m.position.set(b.x0 + b.w / 2 - (pn.hinge || 0), b.y0 + b.h / 2, T + .002); m.renderOrder = 1; m.receiveShadow = true;
         m.userData.role = pd.role;
+        p.pivots[i].add(m);
+      });
+    }
+    const mt = pd.mount;
+    if (mt && !pd.isBase && ((mt.layer || 1) >= 2 || !['base', 'liner'].includes(mt.host))) {
+      // a soft contact shadow under pieces layered on top of other paper, so they read as separate, raised layers
+      const ob = bbox([pd.outline.outer]), PX = 40, pad = .35, off = [.07, -.09];
+      const c = makeCanvas(Math.round((ob.w + 2 * pad) * PX), Math.round((ob.h + 2 * pad) * PX)), x = c.getContext('2d');
+      x.filter = `blur(${.07 * PX}px)`; x.fillStyle = '#000';
+      x.beginPath(); pd.outline.outer.forEach(([a, b], i) => { const X = (a - ob.x0 + pad + off[0]) * PX, Y = (ob.y1 - b + pad - off[1]) * PX; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill();
+      const tex = new THREE.CanvasTexture(c);
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: design.clip });
+      p.shadowMat = mat;
+      const W = ob.w + 2 * pad, Hh = ob.h + 2 * pad, ox = ob.x0 - pad, oy = ob.y0 - pad;
+      pd.panels.forEach((pn, i) => {
+        // each panel carries the part of the shadow that falls on its side of the fold (a little margin past the outline)
+        const b = bbox([pn.poly]), hx = pn.hinge || 0, cx = (b.x0 + b.x1) / 2;
+        let x0 = b.x0 - pad, x1 = b.x1 + pad;
+        const lines = pd.panels.filter((q, j) => q.parent === i).map(q => q.hinge || 0);
+        if (pn.parent != null) lines.push(hx);
+        for (const h of lines) { if (cx < h) x1 = Math.min(x1, h); else x0 = Math.max(x0, h); }
+        const y0 = b.y0 - pad, y1 = b.y1 + pad, g = new THREE.PlaneGeometry(x1 - x0, y1 - y0), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, (x0 + uv.getX(k) * (x1 - x0) - ox) / W, (y0 + uv.getY(k) * (y1 - y0) - oy) / Hh);
+        const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2 - hx, (y0 + y1) / 2, -.003); m.renderOrder = 0;
         p.pivots[i].add(m);
       });
     }
@@ -1210,6 +1351,7 @@ function updatePieces() {
   for (const p of D.pieces) {
     const pd = p.def;
     // where am I? blend between glued-on and lying on my sheet
+    if (p.shadowMat) p.shadowMat.opacity = .42 * (1 - smooth(0, .04, p.e)) * (1 - smooth(.15, .5, p.pre || 0));
     if (pd.isBase) { cardMatrix(p.group.matrix); p.m = 1; }
     else {
       const k = easeSoft(p.e);
@@ -1414,9 +1556,14 @@ async function assembleAnim() {
   await wait(.35);
   const ps = assemblyOrder();
   const desk = innerWidth > 860;
-  moveCamera({ target: new THREE.Vector3(desk ? 4 : 0, MATH + 2, 1.5), yaw: -.12, pitch: .78, dist: (desk ? 74 : 96) }, 2.4);
+  // keep the whole mat in view while pieces are still being folded on their sheets (the tree's
+  // accordions pleat in place); only once the last of them is airborne close in on the card
+  let lastPleat = -1; ps.forEach((p, i) => { if (p.def.pleat) lastPleat = i; });
+  const trigger = lastPleat >= 0 ? lastPleat : Math.floor(ps.length * .4);
+  const closeIn = () => moveCamera({ target: new THREE.Vector3(0, MATH + 2, 1.5), yaw: 0, pitch: .82, dist: (desk ? 72 : 96) }, 2.2);
   await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
+    if (i === trigger) closeIn();
     p.flyLift = 6 + Math.random() * 4;
     return tween(p.def.pleat ? 1.5 : 1.2, k => { p.e = 1 - k; }, easeIO);
   }))]);
@@ -1484,6 +1631,7 @@ function stepTimeline(dt) {
 async function runTimeline(anim) {
   S.busy = true; setUI();
   const tl = await recordTimeline(anim);
+  tl.guide = anim === assembleAnim;   // only the build is a step-by-step guide worth pausing and scrubbing
   S.tl = tl; seekTimeline(0); S.busy = true; setUI(); setPlayIcon();
 }
 const takeApart = () => runTimeline(takeApartAnim);
@@ -1719,9 +1867,9 @@ function pieceLabel(pd, roleKey) {
     ground: 'Snowbank', trunk: 'Trunk', starmount: 'Star stand', bow: 'Bow', twigL: 'Left arm', twigR: 'Right arm' };
   if (fixed[id]) return fixed[id];
   if (stem === 'wrap') return gift(n);
-  if (stem === 'ribA') return `${gift(n)} ribbon (front)`;
-  if (stem === 'ribB') return `${gift(n)} ribbon (back)`;
-  if (stem === 'tier') return `Tree tier ${n + 1}${n === 0 ? ' (bottom)' : n === count - 1 ? ' (top)' : ''}`;
+  if (stem === 'ribA') return `${gift(n)} ribbon (left face)`;
+  if (stem === 'ribB') return `${gift(n)} ribbon (right face)`;
+  if (stem === 'tier') return `Tree tier ${n + 1}${n === 0 ? ' (bottom)' : n === count - 1 ? ' (top)' : ''}, points down`;
   if (stem === 'body') return `Snowman body ${n + 1} of ${count}`;
   if (stem === 'flake') return `Snowflake ${n + 1} of ${count}`;
   if (stem === 'star') return count > 1 ? `Star ${n + 1} of ${count}` : 'Star';
@@ -1810,10 +1958,22 @@ function printTemplates(color) {
     let c = '';
     // header: page number and the key; every piece is labelled underneath
     c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 14} Td (${pdfText(`Page ${pages.length + 1} of ${layout.length}`)}) Tj ET\n`;
-    const kx = 792 - M - 170, ky = 612 - M - 14;
+    const kx = 792 - M - 330, ky = 612 - M - 14;
     c += `0.12 0.1 0.08 RG 0.5 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
-    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 106} ${ky} m ${kx + 128} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 133} ${ky - 3} Td (glue) Tj ET\n`;
+    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (valley fold) Tj ET\n`;
+    c += `0.25 0.22 0.2 RG 0.5 w [5 2 1 2] 0 d ${kx + 128} ${ky} m ${kx + 150} ${ky} l S BT /F1 8.5 Tf ${kx + 155} ${ky - 3} Td (mountain fold) Tj ET\n`;
+    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 216} ${ky} m ${kx + 238} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 243} ${ky - 3} Td (glue) Tj ET\n`;
+    c += `0.62 0.62 0.62 RG 0.4 w [] 0 d ${kx + 268} ${ky + 3} m ${kx + 280} ${ky - 3} l S ${kx + 272} ${ky + 3} m ${kx + 284} ${ky - 3} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 289} ${ky - 3} Td (no glue) Tj ET\n`;
+    {   // a 5 cm bar, so a print scaled to fit the page is caught before cutting
+      const rx = M + 80, rl = 5 * PT;
+      c += `0.3 0.28 0.26 RG 0.5 w [] 0 d ${rx} ${ky} m ${pdfNum(rx + rl)} ${ky} l S`;
+      for (let k = 0; k <= 5; k++) c += ` ${pdfNum(rx + k * PT)} ${ky - (k % 5 ? 2 : 3.5)} m ${pdfNum(rx + k * PT)} ${ky + (k % 5 ? 2 : 3.5)} l S`;
+      c += ` BT /F1 8 Tf 0.45 0.42 0.4 rg ${pdfNum(rx + rl + 6)} ${ky - 3} Td (${pdfText('5 cm: print at 100%')}) Tj ET\n`;
+    }
+    if (pg.items.some(it => it.pd.isBase) && D.def.tips) {
+      // a few words of how-to under the card
+      D.def.tips.forEach((t, i) => { c += `BT /F1 7.5 Tf 0.35 0.32 0.3 rg ${M + 4} ${pdfNum(M + 4 + (D.def.tips.length - 1 - i) * 10)} Td (${pdfText(t)}) Tj ET\n`; });
+    }
     for (const it of pg.items) {
       const pd = it.pd, role = D.roles[it.roleKey], P = PAPERS[role.paper.color];
       const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
@@ -1843,17 +2003,45 @@ function printTemplates(color) {
           for (let u = x0; u < bb.x1; u += TILE) for (let v = y0; v < bb.y1; v += TILE) c += `q ${pdfNum(t)} 0 0 ${pdfNum(t)} ${X(u)} ${Y(v)} cm /${imgFor[it.roleKey]} Do Q\n`;
           c += 'Q\n';
         } else c += `${rgbOf(P.hex)} rg ${shape}\nf*\n`;
+        if (pd.art) {
+          const key = 'art:' + pd.id;
+          if (!imgFor[key]) {
+            const APX = 60, cv = makeCanvas(Math.round(sb.w * APX), Math.round(sb.h * APX)), cx2 = cv.getContext('2d');
+            cx2.fillStyle = P.hex; cx2.fillRect(0, 0, cv.width, cv.height); pd.art(cx2, APX, sb);
+            const bin = atob(cv.toDataURL('image/jpeg', .9).split(',')[1]), bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            imgFor[key] = 'Im' + images.length; images.push({ name: imgFor[key], w: cv.width, h: cv.height, bytes });
+          }
+          const A = O([sb.x0, sb.y0]);
+          c += `q ${shape}\nW* n ${pdfNum(sb.w * PT)} 0 0 ${pdfNum(sb.h * PT)} ${X(A[0])} ${Y(A[1])} cm /${imgFor[key]} Do Q\n`;
+        }
       }
       for (const tb of pd.tabs || []) c += `q 0.9 0.9 0.9 rg ${path(tb.map(O))} f Q\n`;
       // where other pieces get glued onto this one
       for (const p2 of D.pieces) {
         const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
         const gs = p2.def.guides ? (p2.def.guideAbs ? p2.def.guides : p2.def.guides.map(g => shift(g, m.x, m.y))) : [shift(p2.def.outline.outer, m.x, m.y)];
-        for (const g of gs) c += `${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
+        for (const g of gs) {
+          c += `${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
+          if (p2.def.guideLabel) { const gb = bbox([g]), C = O([gb.x0 + gb.w / 2, gb.y0 + gb.h / 2]); c += `BT /F1 6.5 Tf 0.45 0.45 0.45 rg ${pdfNum(+X(C[0]) - 1.8)} ${pdfNum(+Y(C[1]) - 2.2)} Td (${pdfText(p2.def.guideLabel)}) Tj ET\n`; }
+        }
+        for (const ng of p2.def.noGlue || []) {
+          const q = shift(ng, m.x, m.y).map(O), gb = bbox([q]);
+          c += `q ${path(q)} W n 0.62 0.62 0.62 RG 0.4 w [] 0 d`;
+          for (let u = gb.x0 - gb.h; u < gb.x1; u += .45) c += ` ${X(u)} ${Y(gb.y0)} m ${X(u + gb.h)} ${Y(gb.y1)} l S`;
+          c += ' Q\n';
+          const C = O([bbox([ng]).x0 + .25 + m.x, bbox([ng]).y1 - .55 + m.y]);
+          c += `BT /F1 7 Tf 0.4 0.38 0.36 rg ${X(C[0])} ${Y(C[1])} Td (${pdfText('no glue')}) Tj ET\n`;
+        }
       }
+      for (const g of pd.alsoGuides || []) c += `q ${shape}\nW* n ${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S Q\n`;
+      for (const ec of pd.extraCreases || []) { const A = O(ec.a), B = O(ec.b); c += `0.25 0.22 0.2 RG 0.5 w ${ec.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
       for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
-        const A = O([pn.hinge, y0]), B = O([pn.hinge, y1]);
-        c += `0.25 0.22 0.2 RG 0.5 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`;
+        const dash = `0.25 0.22 0.2 RG 0.5 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d`;
+        if (pd.ticks && y1 - y0 > 1.2) {
+          // glued flat on the card: only short ticks at the edges, so no line runs across the finished front
+          for (const [a, b] of [[y0, y0 + .45], [y1 - .45, y1]]) { const A = O([pn.hinge, a]), B = O([pn.hinge, b]); c += `${dash} ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
+        } else { const A = O([pn.hinge, y0]), B = O([pn.hinge, y1]); c += `${dash} ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
       }
       c += `0.1 0.08 0.07 RG 0.5 w [] 0 d 1 j ${shape}\nS\n`;
       for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); c += `0.1 0.08 0.07 RG 0.5 w [] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
@@ -1879,7 +2067,7 @@ addEventListener('resize', () => { resize(); if (!S.busy) { const v = viewFor(S.
 let last = performance.now();
 let _progShown = -1;
 function updatePlayer() {
-  const tl = S.tl, on = !!tl && tl.design === D;
+  const tl = S.tl, on = !!tl && tl.design === D && tl.guide;
   const pl = document.getElementById('player');
   if (pl.classList.contains('off') === on) { pl.classList.toggle('off', !on); document.getElementById('playerSep').classList.toggle('off', !on); }
   if (!on) return;
@@ -1891,7 +2079,7 @@ function setPlayIcon() {
   b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); b.title = paused ? 'Play (space)' : 'Pause (space)';
 }
 function togglePlay() {
-  const tl = S.tl; if (!tl) return;
+  const tl = S.tl; if (!tl || !tl.guide) return;
   if (!tl.playing && tl.t >= tl.dur - 1e-6) seekTimeline(0);   // replay from the start
   tl.playing = !tl.playing; setPlayIcon();
 }
