@@ -7,12 +7,11 @@
 <title>Pop-Up Card Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
 :root{
   --ink:#2a2420; --muted:#8a7f76; --line:rgba(60,45,35,.12);
   --glass:rgba(255,252,247,.78); --accent:#8b1e2b;
-  --display:"Instrument Serif","Iowan Old Style",Georgia,serif;
   --ui:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
@@ -47,9 +46,13 @@ button{font:inherit;color:inherit}
 .papers .x:hover{background:rgba(0,0,0,.06);color:var(--ink)}
 .papers .opts{display:block;padding-top:4px}
 canvas.pick{cursor:pointer}
+#toggleBtn{width:150px;justify-content:center}
+#toggleBtn .ico-co{display:none}
+#toggleBtn.co .ico-co{display:block}
+#toggleBtn.co .ico-de{display:none}
 .grips{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .grips rect{fill:#fff;stroke:#1f7aff;stroke-width:1;shape-rendering:crispEdges}
-.papers h2{margin:0 0 12px;padding-right:28px;font:400 21px/1.1 var(--display)}
+.papers h2{margin:0 0 12px;padding-right:28px;font:500 13.5px/1.3 var(--ui)}
 @keyframes optsIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .sw{display:flex;flex-wrap:wrap;gap:6px}
 .sw button{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.12);transition:transform .15s}
@@ -80,7 +83,6 @@ canvas.pick{cursor:pointer}
 .pop button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .pop button:hover{background:#f5efe7}
 
-.hint{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 70px);transform:translateX(-50%);font-size:12px;color:var(--muted);pointer-events:none;transition:opacity .6s;white-space:nowrap}
 .veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
 .veil.gone{opacity:0}
 
@@ -90,13 +92,12 @@ canvas.pick{cursor:pointer}
   .styles button{padding:6px}
   .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:max(12px,env(safe-area-inset-top));left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
   .papers{right:auto;width:min(300px,calc(100% - 20px))}
-  .papers h2{font-size:19px}
+  .papers h2{font-size:13.5px}
   .papers.shut{transform:translateY(-12px)}
   #openCtl,#openSep{display:none!important}
   .dock{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 20px)}
   .openctl input{width:70px}
   .btn{padding:0 14px}
-  .hint{display:none}
 }
 @media (prefers-reduced-motion:reduce){.veil{transition:none}}
 </style>
@@ -126,7 +127,8 @@ canvas.pick{cursor:pointer}
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6 2.8 4v11.4l7.2 2.6zM10 6.6 17.2 4v11.4L10 18z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 12.2h3.2v3.6H8.4z" fill="currentColor"/></svg></label>
   <div class="sep" id="openSep"></div>
   <button class="btn primary" id="toggleBtn">
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h6v6H3zM11 8h6v9h-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 3v2M14 4v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+    <svg class="ico-de" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="m4.8 4.4 3.3 1.1-1.1 3.3-3.3-1.1z"/><path d="m12.4 3.6 3.4-.6.6 3.4-3.4.6z"/><path d="M8.4 9.6 7.6 10.4M11.8 9.4l.8.8" stroke-width="1.1" opacity=".7"/></svg>
+    <svg class="ico-co" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="M6.6 7.2h6.8v4.6H6.6z" fill="currentColor" fill-opacity=".18"/><path d="M10 7.2v4.6"/><path d="M15.6 2.6v2.6M14.3 3.9h2.6" stroke-width="1.2"/></svg>
     <span id="toggleLbl">Deconstruct</span></button>
   <button class="btn" id="printBtn">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V3h10v5M5 14H3V8h14v6h-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
@@ -137,7 +139,6 @@ canvas.pick{cursor:pointer}
   <button data-print="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span>With colours &amp; patterns<small>PDF to print on plain white paper</small></span></button>
 </div>
 <svg class="grips" id="grips" aria-hidden="true"></svg>
-<div class="hint" id="hint">Drag to look around · click a paper to change it</div>
 <div class="veil" id="veil"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -809,7 +810,6 @@ const DESIGNS = {
       tree: { name: 'Tree', paper: { color: 'pine' } },
       trunk: { name: 'Trunk', paper: { color: 'kraft' } },
       star: { name: 'Star', paper: { color: 'gold' } },
-      flakes: { name: 'Snowflakes', paper: { color: 'snow' } },
     };
     const liner = plainLiner('lining', .7);
     liner.art = drawStringLights;
@@ -821,10 +821,6 @@ const DESIGNS = {
     pieces.push(prism('starmount', 'star', 1.0, .7, .9, { host: 'liner', panel: 0, x: 0, y: 12.7, layer: 1, crease: ['liner', 1] }));
     const sp = pieces[pieces.length - 1];
     pieces.push(vfold('star', 'star', star(0, 0, 1.5, .64), { host: 'starmount', panel: 1, x: 0, y: .75, layer: 1, crease: ['starmount', 2] }));
-    [[-8.0, 11.2, 1.9, 4], [8.2, 10.4, 1.6, 9], [-9.0, 5.2, 1.1, 13], [8.9, 3.9, 1.25, 21]].forEach(([x, y, R, sd], i) => {
-      const f = snowflakePoly(R, sd);
-      pieces.push(flat('flake' + i, 'flakes', f.outer, { host: 'liner', panel: x < 0 ? 0 : 1, x, y, layer: 1 }, f.holes));
-    });
     return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
   },
 
@@ -1273,12 +1269,12 @@ function viewFor(mode) {
   if (mode === 'exploded') {
     const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, w = b.x1 - b.x0 + 8, h = b.y1 - b.y0 + 6;
     const desk = innerWidth > 860;
-    // usable screen area: clear of the paper panel and the dock
-    const uw = innerWidth - (desk ? 330 : 30), uh = innerHeight - (desk ? 190 : 330);
+    // usable screen area: clear of the dock (the paper panel only appears on demand)
+    const uw = innerWidth - (desk ? 140 : 30), uh = innerHeight - (desk ? 190 : 330);
     const pitch = 1.2, fov = camera.fov * PI / 180, k = 2 * Math.tan(fov / 2);
     const ppcm = Math.min(uw / w, uh / (h * Math.sin(pitch)));
     const dist = innerHeight / ppcm / k;
-    const offX = desk ? (330 / 2) / ppcm : 0, offY = desk ? (-10) / ppcm : (60 / ppcm);
+    const offX = 0, offY = desk ? (-10) / ppcm : (60 / ppcm);
     return { target: new THREE.Vector3(PLIE.x + cx + offX, MATH, PLIE.z - cy - offY), yaw: 0, pitch, dist };
   }
   const mobile = innerWidth < 860, aspect = innerWidth / innerHeight;
@@ -1515,6 +1511,7 @@ function setUI() {
   const shown = S.pending || (D && D.name);
   for (const b of document.querySelectorAll('#styles button')) { const on = b.dataset.style === shown; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
   $('toggleLbl').textContent = S.mode === 'exploded' ? 'Construct' : 'Deconstruct';
+  $('toggleBtn').classList.toggle('co', S.mode === 'exploded');
   const showOpen = S.mode === 'assembled' && !busy;
   $('openCtl').hidden = !showOpen; $('openSep').hidden = !showOpen;
 }
@@ -1549,7 +1546,7 @@ $('papersClose').onclick = () => selectRole(null);
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
 })();
 addEventListener('keydown', e => { if (e.key === 'Escape') selectRole(null); });
-function hideHint() { $('hint').style.opacity = 0; }
+function hideHint() {}
 addEventListener('keydown', e => { if (e.key === ' ' && S.busy) { speed = 4; } });
 addEventListener('keyup', e => { if (e.key === ' ') speed = 1; });
 
