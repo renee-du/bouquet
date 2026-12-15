@@ -1637,37 +1637,64 @@ function printTemplates(color) {
   const images = [], imgFor = {};
   const pages = [];
   const M = 16, HEAD = 30;
-  D.sheets.forEach(sh => {
-    const role = D.roles[sh.role], P = PAPERS[role.paper.color];
-    const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
-    if (patterned && !imgFor[sh.role]) {
-      const c = paperTile(role.paper, 512, true), bin = atob(c.toDataURL('image/jpeg', .92).split(',')[1]);
-      const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      imgFor[sh.role] = 'Im' + images.length; images.push({ name: imgFor[sh.role], w: 512, h: 512, bytes });
+  // pack pieces onto as few pages as possible. Colour prints mix every paper; outline prints only
+  // share a page between pieces cut from the same colour of card stock.
+  const PW = (792 - 2 * M) / PT, PH = (612 - 2 * M - HEAD) / PT, G = .6;
+  const groups = {};
+  for (const sh of D.sheets) for (const it of sh.items) {
+    const role = D.roles[sh.role], key = color ? 'all' : role.paper.color + '|' + (role.paper.pattern || 'plain');
+    (groups[key] = groups[key] || []).push({ pd: it.pd, roleKey: sh.role, bb: bbox([it.pd.outline.outer]) });
+  }
+  const layout = [];
+  for (const key in groups) {
+    const list = groups[key].sort((p, q) => q.bb.h - p.bb.h || q.bb.w - p.bb.w);
+    for (const it of list) {
+      // first fit: try every open page of this group before starting a new one
+      if (layout.some(l => l.key === key && l.place(it))) continue;
+      const pg = { key, items: [], rows: [], w: 0, h: 0 };
+      // shelf rows, top to bottom (row.y is measured down from the top of the page's content)
+      pg.place = it2 => {
+        const { w, h } = it2.bb;
+        for (const row of pg.rows) if (row.x + w <= PW + 1e-6 && h <= row.h + 1e-6) { pg.items.push({ ...it2, x: row.x, row }); row.x += w + G; pg.w = Math.max(pg.w, row.x - G); return true; }
+        const y = pg.rows.length ? pg.h + G : 0;
+        if (pg.items.length && (y + h > PH + 1e-6 || w > PW + 1e-6)) return false;
+        const row = { x: w + G, y, h }; pg.rows.push(row); pg.items.push({ ...it2, x: 0, row }); pg.w = Math.max(pg.w, w); pg.h = y + h; return true;
+      };
+      layout.push(pg); pg.place(it);
     }
-    // sheet sits under the header, centred across the page
-    const ox = (792 - sh.w * PT) / 2, oy = 612 - M - HEAD - sh.h * PT;
-    const X = u => pdfNum(ox + u * PT), Y = v => pdfNum(oy + v * PT);
+  }
+  layout.forEach(pg => {
+    // content sits under the header, centred across the page; rows run top to bottom
+    const ox = (792 - pg.w * PT) / 2, top = 612 - M - HEAD;
+    const X = u => pdfNum(ox + u * PT), Y = v => pdfNum(top - (pg.h - v) * PT);
     const path = (pts, close = true) => pts.map((p, i) => `${X(p[0])} ${Y(p[1])} ${i ? 'l' : 'm'}`).join('\n') + (close ? '\nh' : '');
     let c = '';
-    // header & key
-    c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(role.name)}) Tj ET\n`;
-    const kx = 792 - M - 250, ky = 612 - M - 14;
+    // header: the parts on this page, and the key
+    const names = [...new Set(pg.items.map(i => D.roles[i.roleKey].name))].join('  /  ');
+    c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(names)}) Tj ET\n`;
+    const kx = 792 - M - 170, ky = 612 - M - 14;
     c += `0.12 0.1 0.08 RG 0.8 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.7 w [3.5 2] 0 d ${kx + 60} ${ky} m ${kx + 82} ${ky} l S BT /F1 8.5 Tf ${kx + 87} ${ky - 3} Td (fold) Tj ET\n`;
-    c += `0.55 0.55 0.55 RG 0.7 w 1 J [0.1 2.2] 0 d ${kx + 122} ${ky} m ${kx + 144} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 149} ${ky - 3} Td (glue here) Tj ET\n`;
-    for (const it of sh.items) {
-      const pd = it.pd, O = p => [p[0] + it.ox, p[1] + it.oy];
+    c += `0.25 0.22 0.2 RG 0.7 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
+    c += `0.55 0.55 0.55 RG 0.7 w 1 J [0.1 2.2] 0 d ${kx + 106} ${ky} m ${kx + 128} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 133} ${ky - 3} Td (glue) Tj ET\n`;
+    for (const it of pg.items) {
+      const pd = it.pd, role = D.roles[it.roleKey], P = PAPERS[role.paper.color];
+      const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
+      if (patterned && !imgFor[it.roleKey]) {
+        const cv = paperTile(role.paper, 512, true), bin = atob(cv.toDataURL('image/jpeg', .92).split(',')[1]);
+        const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        imgFor[it.roleKey] = 'Im' + images.length; images.push({ name: imgFor[it.roleKey], w: 512, h: 512, bytes });
+      }
+      const iy = pg.h - it.row.y - it.bb.h, O = p => [p[0] - it.bb.x0 + it.x, p[1] - it.bb.y0 + iy];
       const shape = path(pd.outline.outer.map(O)) + '\n' + pd.outline.holes.map(h => path(h.map(O))).join('\n');
       if (color) {
         if (patterned) {
           const bb = bbox([pd.outline.outer.map(O)]), t = TILE * PT, x0 = Math.floor(bb.x0 / TILE) * TILE, y0 = Math.floor(bb.y0 / TILE) * TILE;
           c += `q ${shape}\nW* n\n`;
-          for (let u = x0; u < bb.x1; u += TILE) for (let v = y0; v < bb.y1; v += TILE) c += `q ${pdfNum(t)} 0 0 ${pdfNum(t)} ${X(u)} ${Y(v)} cm /${imgFor[sh.role]} Do Q\n`;
+          for (let u = x0; u < bb.x1; u += TILE) for (let v = y0; v < bb.y1; v += TILE) c += `q ${pdfNum(t)} 0 0 ${pdfNum(t)} ${X(u)} ${Y(v)} cm /${imgFor[it.roleKey]} Do Q\n`;
           c += 'Q\n';
         } else c += `${rgbOf(P.hex)} rg ${shape}\nf*\n`;
       }
-      for (const tb of pd.tabs || []) c += `0 0 0 rg /GS0 gs q 0.9 0.9 0.9 rg ${path(tb.map(O))} f Q\n`.replace('/GS0 gs ', '');
+      for (const tb of pd.tabs || []) c += `q 0.9 0.9 0.9 rg ${path(tb.map(O))} f Q\n`;
       // where other pieces get glued onto this one
       for (const p2 of D.pieces) {
         const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
