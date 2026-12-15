@@ -24,16 +24,12 @@ button{font:inherit;color:inherit}
 #gl.drag{cursor:grabbing}
 [hidden]{display:none!important}
 
-.brand{position:fixed;left:max(22px,env(safe-area-inset-left));top:max(18px,env(safe-area-inset-top));pointer-events:none}
-.brand h1{margin:0;font:400 30px/1 var(--display);letter-spacing:-.01em}
-.brand h1 i{color:var(--accent)}
-.brand p{margin:6px 0 0;font-size:12.5px;color:var(--muted);max-width:270px;line-height:1.45}
 
 .styles{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:6px;padding:6px;
   background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
-  border:1px solid var(--line);border-radius:18px;box-shadow:0 14px 40px -20px rgba(60,35,20,.4)}
-.styles button{border:0;background:transparent;border-radius:13px;padding:6px 12px 6px 8px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--muted);transition:background .25s,color .25s}
-.styles button svg{width:30px;height:30px;flex:none}
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 4px 14px -10px rgba(60,35,20,.22)}
+.styles button{border:0;background:transparent;border-radius:13px;padding:7px;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--muted);transition:background .25s,color .25s}
+.styles button svg{width:34px;height:34px;flex:none}
 .styles button:hover:not(:disabled){background:rgba(255,255,255,.7);color:var(--ink)}
 .styles button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(60,35,20,.12),0 6px 16px -10px rgba(60,35,20,.4)}
 .styles button:disabled{cursor:default}
@@ -41,11 +37,20 @@ button{font:inherit;color:inherit}
 .papers{position:fixed;right:max(18px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:258px;max-height:calc(100% - 180px);overflow:auto;
   background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
   border:1px solid var(--line);border-radius:20px;padding:16px 16px 10px;box-shadow:0 18px 50px -24px rgba(60,35,20,.45);scrollbar-width:thin}
-.papers h2{margin:0 0 2px;font:400 21px/1.1 var(--display)}
-.papers .sub{margin:0 0 12px;font-size:11.5px;color:var(--muted)}
-.role{padding:10px 0 11px;border-top:1px solid var(--line)}
-.role .lbl{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:500;margin-bottom:8px}
-.role .lbl span{color:var(--muted);font-weight:400;font-size:11px}
+.papers{transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
+.papers.shut{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(16px)}
+.papers{cursor:grab;touch-action:none}
+.papers.dragging{cursor:grabbing;transition:opacity .25s;user-select:none}
+.papers.moved{transform:none!important}
+.papers.moved.shut{transform:scale(.97)!important}
+.papers .x{position:absolute;top:12px;right:12px;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.papers .x:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+.papers .opts{display:block;padding-top:4px}
+canvas.pick{cursor:pointer}
+.grips{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.grips rect{fill:#fff;stroke:#1f7aff;stroke-width:1;shape-rendering:crispEdges}
+.papers h2{margin:0 0 12px;padding-right:28px;font:400 21px/1.1 var(--display)}
+@keyframes optsIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .sw{display:flex;flex-wrap:wrap;gap:6px}
 .sw button{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.12);transition:transform .15s}
 .sw button:hover{transform:scale(1.12)}
@@ -63,13 +68,15 @@ button{font:inherit;color:inherit}
 .btn.primary{background:var(--ink);color:#fbf6ef;padding:0 22px}
 .btn.primary:hover:not(:disabled){background:#000}
 .btn:disabled{opacity:.4;cursor:default}
-.open{display:flex;align-items:center;gap:8px;padding:0 10px 0 6px;font-size:12px;color:var(--muted)}
-.open input{width:110px;accent-color:var(--ink)}
+.openctl{display:flex;align-items:center;gap:8px;padding:0 8px 0 10px;font-size:12px;color:var(--muted)}
+.openctl input{width:110px;accent-color:var(--ink)}
+.openctl svg{width:19px;height:19px;flex:none;color:var(--ink);opacity:.75}
 .sep{width:1px;height:24px;background:var(--line)}
 
 .pop{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);background:#fffdf9;border:1px solid var(--line);border-radius:16px;padding:8px;
   box-shadow:0 20px 50px -20px rgba(60,35,20,.5);display:flex;flex-direction:column;gap:2px;min-width:250px}
-.pop button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:13px}
+.pop button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:12px}
+.pop button svg{width:34px;height:34px;flex:none}
 .pop button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
 .pop button:hover{background:#f5efe7}
 
@@ -78,22 +85,16 @@ button{font:inherit;color:inherit}
 .veil.gone{opacity:0}
 
 @media (max-width:860px){
-  .brand p{display:none}
-  .brand h1{font-size:24px}
   .styles{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px)}
   .styles button span{display:none}
   .styles button{padding:6px}
-  .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:56px;left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
+  .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:max(12px,env(safe-area-inset-top));left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
   .papers{right:auto;width:min(300px,calc(100% - 20px))}
-  .papers h2{cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:19px}
-  .papers h2::after{content:"";width:8px;height:8px;border-right:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);transform:rotate(45deg) translateY(-3px);transition:transform .25s}
-  .papers.collapsed h2::after{transform:rotate(-45deg)}
-  .papers.collapsed{width:auto;padding:10px 14px}
-  .papers.collapsed .role,.papers.collapsed .sub{display:none}
-  .papers.collapsed h2{gap:12px}
+  .papers h2{font-size:19px}
+  .papers.shut{transform:translateY(-12px)}
   #openCtl,#openSep{display:none!important}
   .dock{bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100% - 20px)}
-  .open input{width:70px}
+  .openctl input{width:70px}
   .btn{padding:0 14px}
   .hint{display:none}
 }
@@ -103,44 +104,40 @@ button{font:inherit;color:inherit}
 <body>
 <canvas id="gl" aria-label="A 3D pop-up card. Drag to look around it."></canvas>
 
-<div class="brand">
-  <h1>Pop-Up <i>Card</i> Studio</h1>
-  <p>Pick a card and its papers. Take it apart to see every piece you'll cut, print the templates, then watch it fold back together.</p>
-</div>
-
 <nav class="styles" id="styles" aria-label="Card design">
-  <button data-style="presents" class="on" aria-pressed="true">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="18" width="18" height="10" rx="1" fill="#b3283a"/><rect x="9.5" y="10.5" width="13" height="7.5" rx="1" fill="#2f6b45"/><rect x="12" y="4.5" width="8" height="6" rx="1" fill="#d9b25a"/><rect x="15.2" y="4.5" width="1.6" height="23.5" fill="#f5ecdc"/></svg>
-    <span>Present pile</span></button>
-  <button data-style="tree" aria-pressed="false">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 22 11h-3l5 6h-3l5 6H6l5-6H8l5-6h-3z" fill="#3c8a52"/><rect x="14" y="23" width="4" height="5" fill="#9a7048"/><circle cx="16" cy="4" r="2" fill="#e0b84f"/></svg>
-    <span>Christmas tree</span></button>
-  <button data-style="snowman" aria-pressed="false">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="22" r="7" fill="#fff" stroke="#c9d3df"/><circle cx="16" cy="12" r="4.5" fill="#fff" stroke="#c9d3df"/><rect x="12" y="4" width="8" height="1.5" fill="#222"/><rect x="13.3" y="0.5" width="5.4" height="4" fill="#222"/><path d="M11.8 15.5h8.4" stroke="#c42d2f" stroke-width="2"/></svg>
-    <span>Snowman</span></button>
+  <button data-style="presents" class="on" aria-pressed="true" aria-label="Present pile" title="Present pile">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="18" width="18" height="10" rx="1" fill="#b3283a"/><rect x="9.5" y="10.5" width="13" height="7.5" rx="1" fill="#2f6b45"/><rect x="12" y="4.5" width="8" height="6" rx="1" fill="#d9b25a"/><rect x="15.2" y="4.5" width="1.6" height="23.5" fill="#f5ecdc"/></svg></button>
+  <button data-style="tree" aria-pressed="false" aria-label="Christmas tree" title="Christmas tree">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4 22 11h-3l5 6h-3l5 6H6l5-6H8l5-6h-3z" fill="#3c8a52"/><rect x="14" y="23" width="4" height="5" fill="#9a7048"/><circle cx="16" cy="4" r="2" fill="#e0b84f"/></svg></button>
+  <button data-style="snowman" aria-pressed="false" aria-label="Snowman" title="Snowman">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="22" r="7" fill="#fff" stroke="#c9d3df"/><circle cx="16" cy="12" r="4.5" fill="#fff" stroke="#c9d3df"/><rect x="12" y="4" width="8" height="1.5" fill="#222"/><rect x="13.3" y="0.5" width="5.4" height="4" fill="#222"/><path d="M11.8 15.5h8.4" stroke="#c42d2f" stroke-width="2"/></svg></button>
 </nav>
 
-<aside class="papers" id="papers" aria-label="Paper colours">
-  <h2 id="papersHead">Papers</h2>
-  <p class="sub">Every sheet you'll cut from</p>
+<aside class="papers shut" id="papers" aria-label="Paper colour" aria-live="polite">
+  <button class="x" id="papersClose" aria-label="Close" title="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+  <h2 id="papersHead">Paper</h2>
   <div id="roles"></div>
 </aside>
 
 <div class="dock" id="dock">
-  <label class="open" id="openCtl">Open <input type="range" id="openRange" min="0" max="100" value="100" aria-label="How far the card is open"></label>
+  <label class="openctl" id="openCtl">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5.2 15.5 3v12.4L8 17.6z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 5.2 6.4 4.6v12.5l1.6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+    <input type="range" id="openRange" min="0" max="100" value="100" aria-label="How far the card is open">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6 2.8 4v11.4l7.2 2.6zM10 6.6 17.2 4v11.4L10 18z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 12.2h3.2v3.6H8.4z" fill="currentColor"/></svg></label>
   <div class="sep" id="openSep"></div>
   <button class="btn primary" id="toggleBtn">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h6v6H3zM11 8h6v9h-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M6 3v2M14 4v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-    <span id="toggleLbl">Take apart</span></button>
+    <span id="toggleLbl">Deconstruct</span></button>
   <button class="btn" id="printBtn">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V3h10v5M5 14H3V8h14v6h-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
-    Print templates</button>
+    Print</button>
 </div>
 <div class="pop" id="printPop" hidden>
-  <button data-print="outline">Outlines only<small>Print on your coloured card stock</small></button>
-  <button data-print="color">With colours &amp; patterns<small>Print everything on plain white paper</small></button>
+  <button data-print="outline"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Outlines only<small>PDF to print on coloured card stock</small></span></button>
+  <button data-print="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span>With colours &amp; patterns<small>PDF to print on plain white paper</small></span></button>
 </div>
-<div class="hint" id="hint">Drag to look around</div>
+<svg class="grips" id="grips" aria-hidden="true"></svg>
+<div class="hint" id="hint">Drag to look around · click a paper to change it</div>
 <div class="veil" id="veil"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -335,6 +332,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.localClippingEnabled = true;
 renderer.toneMappingExposure = .94;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -437,6 +435,13 @@ function clipX(poly, keepLeft, x0 = 0) {
     if (ia !== ib) { const t = (x0 - a[0]) / (b[0] - a[0]); out.push([x0, a[1] + (b[1] - a[1]) * t]); }
   }
   return out;
+}
+function convexHull(pts) {
+  const P = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of P) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of P.reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 function bbox(polys) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of polys) for (const [x, y] of p) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); } return { x0: a, y0: b, x1: c, y1: d, w: c - a, h: d - b }; }
 function resample(pts, closed, step) {
@@ -553,10 +558,11 @@ const blushMat = new THREE.MeshStandardMaterial({ color: '#f0a3a6', roughness: .
    Fold angles are valley-positive (turning the front faces toward each other).
    ===================================================================== */
 const CW = 12, CH = 16;     // card: two 12 x 16 cm halves
+const SPINE = .3;           // half the thickness a closed card needs at its spine for the paper inside
 function basePiece(role) {
   return {
     id: 'base', role, isBase: true,
-    panels: [{ poly: rect(-CW, 0, 0, CH) }, { poly: rect(0, 0, CW, CH), parent: 0, hinge: 0 }],
+    panels: [{ poly: rect(-CW, 0, 0, CH) }, { poly: rect(0, 0, CW, CH), parent: 0, hinge: 0, lift: SPINE }],
     fold: c => [0, c.phi],
     outline: { outer: rect(-CW, 0, CW, CH), holes: [] },
   };
@@ -570,6 +576,54 @@ function plainLiner(role, inset) {
     mount: { host: 'base', panel: 0, x: 0, y: inset, layer: 1, crease: ['base', 1] },
     outline: { outer: rect(-w, 0, w, h), holes: [] }, w, h,
   };
+}
+// hand-drawn string lights swagged across the inside sheet behind the tree
+function drawStringLights(x, PX, ob) {
+  const r = rng(1225), X = v => (v - ob.x0) * PX, Y = v => (ob.y0 + ob.h - v) * PX;
+  const W = ob.w, H = ob.h, x0 = ob.x0;
+  const cols = ['#e2483d', '#f2b632', '#3d9e8c', '#e8789a', '#5a8fd8', '#f07f2e'];
+  const swags = [];
+  // along the top, hung from little pins, plus a long drape down each outer side
+  const pins = [x0 + .35, x0 + W * .23, -2.1, 2.1, x0 + W * .77, x0 + W - .35];
+  const rows = [H - 1.3, H - 5.5];
+  for (const ry of rows) {
+    for (let i = 0; i < pins.length - 1; i++) if (i !== 2) swags.push([pins[i], ry, pins[i + 1], ry, 1.5]);
+  }
+  const pt = (s, t) => { const [ax, ay, bx, by, sag] = s; return [ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t)]; };
+  const ink = '#2c2620';
+  x.lineCap = x.lineJoin = 'round';
+  // the wire: two slightly different sketchy passes
+  for (const s of swags) for (let pass = 0; pass < 2; pass++) {
+    x.beginPath(); x.strokeStyle = ink; x.globalAlpha = pass ? .55 : .9; x.lineWidth = (pass ? .028 : .04) * PX;
+    const n = 60, ph = r() * 9;
+    for (let k = 0; k <= n; k++) {
+      const [px, py] = pt(s, k / n), j = Math.sin(k * .7 + ph) * .025 + (r() - .5) * .018 + (pass ? .03 : 0);
+      k ? x.lineTo(X(px), Y(py + j)) : x.moveTo(X(px), Y(py + j));
+    }
+    x.stroke();
+  }
+  x.globalAlpha = 1;
+  for (const ry of rows) for (const pxv of pins) { x.fillStyle = ink; x.beginPath(); x.arc(X(pxv), Y(ry), .07 * PX, 0, PI * 2); x.fill(); }
+  // bulbs hanging off the wire, each with a soft glow, a scribbled outline and a highlight
+  let ci = 0;
+  for (const s of swags) {
+    const len = Math.hypot(s[2] - s[0], s[3] - s[1]) + s[4], n = Math.max(3, Math.round(len / .95));
+    for (let k = 1; k < n; k++) {
+      const t = k / n, [px, py] = pt(s, t), [qx, qy] = pt(s, Math.min(1, t + .01));
+      const slope = Math.atan2(qy - py, qx - px), col = cols[ci++ % cols.length], u = PX;
+      x.save(); x.translate(X(px), Y(py)); x.rotate(-slope * .35 + (r() - .5) * .45);
+      const g = x.createRadialGradient(0, .38 * u, 0, 0, .38 * u, .7 * u); g.addColorStop(0, col + '55'); g.addColorStop(1, col + '00');
+      x.fillStyle = g; x.beginPath(); x.arc(0, .38 * u, .7 * u, 0, PI * 2); x.fill();
+      x.fillStyle = '#3b4a3f'; x.strokeStyle = ink; x.lineWidth = .025 * u;
+      x.beginPath(); x.rect(-.07 * u, 0, .14 * u, .14 * u); x.fill(); x.stroke();
+      const bulb = () => { x.beginPath(); x.moveTo(-.08 * u, .14 * u); x.bezierCurveTo(-.2 * u, .3 * u, -.17 * u, .58 * u, 0, .62 * u); x.bezierCurveTo(.17 * u, .58 * u, .2 * u, .3 * u, .08 * u, .14 * u); x.closePath(); };
+      bulb(); x.fillStyle = col; x.fill();
+      x.strokeStyle = ink; x.lineWidth = .03 * u; x.translate((r() - .5) * .02 * u, (r() - .5) * .02 * u); bulb(); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineWidth = .035 * u;
+      x.beginPath(); x.moveTo(-.07 * u, .26 * u); x.quadraticCurveTo(-.1 * u, .38 * u, -.06 * u, .47 * u); x.stroke();
+      x.restore();
+    }
+  }
 }
 // a shape folded down the middle, glued across a crease
 function vfold(id, role, poly, mount, extra = {}) {
@@ -628,7 +682,7 @@ function tier(id, role, s, w, h, fringe, yTop) {
   };
   const tabs = [rect(0, 0, w, h), rect(L - w, 0, L, h)];
   return {
-    id, role, panels, fold: c => folds(c.theta),
+    id, role, panels, fold: c => folds(c.theta), pleat: true,
     mount: { host: 'liner', panel: 0, x: -s, y: yTop, layer: 1, rotZ: PI, crease: ['liner', 1] },
     outline: { outer: ccw(outer), holes: [] }, tabs,
     guides: [rect(-s - w, yTop - h, -s, yTop), rect(s, yTop - h, s + w, yTop)], guideAbs: true,
@@ -643,7 +697,7 @@ function leaf(id, role, poly, i, n, layer) {
   };
   const A = clipX(poly, true), B = clipX(poly, false);
   return {
-    id, role, panels: [{ poly: A }, { poly: B, parent: 0, hinge: 0 }],
+    id, role, panels: [{ poly: A }, { poly: B, parent: 0, hinge: 0 }], pleat: true,
     fold: c => { const [a, b] = ang(Math.max(c.theta, .02)); return [0, b - a + PI]; },
     mount: { host: 'base', panel: 0, x: 0, y: 0, layer, crease: ['base', 1], rot: c => { const [a] = ang(Math.max(c.theta, .02)); return PI - a; } },
     outline: { outer: poly, holes: [] },
@@ -653,16 +707,16 @@ function leaf(id, role, poly, i, n, layer) {
 
 function snowflakePoly(R, seed) {
   const r = rng(seed), hw = .075 * R, rh = .24 * R;
-  const br = [[.36 + r() * .06, .26 + r() * .08], [.6 + r() * .06, .17 + r() * .07]], bw = .045 * R;
+  const br = [[.36 + r() * .06, .21 + r() * .06], [.6 + r() * .06, .14 + r() * .05]], bw = .045 * R;
   const prof = [[hw, Math.sqrt(rh * rh - hw * hw)]];
-  const d = [Math.sin(PI / 3), Math.cos(PI / 3)], nl = [Math.cos(PI / 3), -Math.sin(PI / 3)];
+  const ba = PI * 2 / 9, d = [Math.sin(ba), Math.cos(ba)], nl = [Math.cos(ba), -Math.sin(ba)];   // 40°: branches stay inside their own wedge
   for (const [yb, l] of br) {
     const y = yb * R, L = l * R;
-    prof.push([hw, y - bw * 1.15]);
+    prof.push([hw, y - bw / Math.sin(ba)]);
     prof.push([hw + L * d[0] + bw * nl[0], y + L * d[1] + bw * nl[1]]);
     prof.push([hw + (L + bw * 1.2) * d[0], y + (L + bw * 1.2) * d[1]]);
     prof.push([hw + L * d[0] - bw * nl[0], y + L * d[1] - bw * nl[1]]);
-    prof.push([hw, y + bw * 1.15]);
+    prof.push([hw, y + bw / Math.sin(ba)]);
   }
   prof.push([hw, .8 * R], [.12 * R, .87 * R], [0, R]);
   const left = prof.slice(0, -1).map(([x, y]) => [-x, y]).reverse();
@@ -724,7 +778,7 @@ const DESIGNS = {
     const Rp = Lp.map(([x, y]) => [-x, y]).reverse();
     liner.panels = [{ poly: Lp }, { poly: Rp, parent: 0, hinge: 0 }];
     boxes.forEach(b => {
-      liner.panels.push({ poly: rect(-b.d, b.y0, 0, b.y1), parent: 0, hinge: -b.d });
+      liner.panels.push({ poly: rect(-b.d, b.y0, 0, b.y1), parent: 0, hinge: -b.d, lift: T + 2 * LAYER });
       liner.panels.push({ poly: rect(0, b.y0, b.d, b.y1), parent: liner.panels.length - 1, hinge: 0 });
     });
     liner.fold = c => { const f = [0, c.crease]; boxes.forEach(() => f.push(c.crease, -c.crease)); return f; };
@@ -758,6 +812,7 @@ const DESIGNS = {
       flakes: { name: 'Snowflakes', paper: { color: 'snow' } },
     };
     const liner = plainLiner('lining', .7);
+    liner.art = drawStringLights;
     const pieces = [basePiece('card'), liner];
     pieces.push(prism('trunk', 'trunk', 1.0, .9, 3.0, { host: 'liner', panel: 0, x: 0, y: .5, layer: 1, crease: ['liner', 1] }));
     // [distance of glue tab from the spine, height, top]
@@ -828,7 +883,7 @@ const DESIGNS = {
       dots.push([x, y]);
     }
     pieces[0].decals = dots.map(([x, y]) => [x < 0 ? 0 : 1, x, y, .05 + r() * .045, gelMat]);
-    return { roles, pieces, display: { stand: 0, theta: PI * .93 } };
+    return { roles, pieces, display: { stand: 1, theta: PI * .68 } };
   },
 };
 
@@ -839,10 +894,33 @@ let D = null;            // the live design
 const S = { theta: PI / 2, stand: 1, sym: 1, baseDash: 0, mode: 'assembled', busy: false };
 const PLIE = new THREE.Vector3(0, MATH + .004, 8), PSTAND = new THREE.Vector3(0, MATH, -3);
 
-const dashMatBase = new THREE.MeshBasicMaterial({ color: '#3b332d', transparent: true, opacity: .55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-const printMat = new THREE.MeshBasicMaterial({ color: '#3a322c', transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const dashMatBase = new THREE.MeshBasicMaterial({ color: '#2a221c', transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const printMat = new THREE.MeshBasicMaterial({ color: '#241c17', transparent: true, opacity: .88, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 const gapMat = new THREE.MeshBasicMaterial({ color: '#140f0c', transparent: true, opacity: .82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
 const glowMat = new THREE.MeshBasicMaterial({ color: '#ffbe73', transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 });
+const hlMat = new THREE.MeshBasicMaterial({ color: '#1f7aff', toneMapped: false, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 });
+let hoverRole = null;
+function updateHighlight(t) {
+  const active = S.busy ? null : (hoverRole || openRole);
+  hlMat.opacity = hoverRole && hoverRole !== openRole ? .75 : 1;
+  for (const p of D.pieces) { const on = p.def.role === active; if (p.hl[0].visible !== on) for (const m of p.hl) m.visible = on; }
+  drawGrips(active);
+}
+const _gv = new THREE.Vector3();
+let _gKey = '';
+function drawGrips(role) {
+  let h = '';
+  if (role) {
+    const W = innerWidth, H = innerHeight;
+    for (const p of D.pieces) if (p.def.role === role) for (const m of p.hl) for (const v of m.userData.grips) {
+      _gv.copy(v).applyMatrix4(m.matrixWorld).project(camera);
+      if (_gv.z > 1) continue;
+      const x = Math.round((_gv.x + 1) / 2 * W), y = Math.round((1 - _gv.y) / 2 * H);
+      h += `<rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5"/>`;
+    }
+  }
+  if (h !== _gKey) { _gKey = h; document.getElementById('grips').innerHTML = h; }
+}
 const sparkTex = (() => { const c = makeCanvas(128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,245,1)'); g.addColorStop(.18, 'rgba(255,220,160,.9)'); g.addColorStop(.5, 'rgba(255,160,80,.25)'); g.addColorStop(1, 'rgba(255,140,60,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
 
 function build(name) {
@@ -850,10 +928,13 @@ function build(name) {
   const design = { name, def, roles: def.roles, pieces: [], byId: {}, sheets: [], root: new THREE.Group(), display: def.display };
   scene.add(design.root);
   for (const k in def.roles) def.roles[k].mats = makeRoleMats(def.roles[k].paper);
+  design.clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e4), new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e4)];
+  const baseRole = def.pieces.find(q => q.isBase).role;
+  for (const k in def.roles) if (k !== baseRole) for (const m of ['front', 'back', 'edge']) def.roles[k].mats[m].clippingPlanes = design.clip;
   // pack pieces onto sheets of their paper
   layoutSheets(design, def.pieces);
   for (const pd of def.pieces) {
-    const p = { def: pd, id: pd.id, e: 0, m: 1, group: new THREE.Group(), pivots: [], folds: [], dash: null };
+    const p = { def: pd, id: pd.id, e: 0, m: 1, pre: 0, group: new THREE.Group(), pivots: [], folds: [], dash: null };
     p.group.matrixAutoUpdate = false;
     design.root.add(p.group);
     const mats = def.roles[pd.role].mats, uvo = pd._uvo || [0, 0];
@@ -861,14 +942,16 @@ function build(name) {
       const pivot = new THREE.Group(), hinge = pn.hinge || 0, ph = pn.parent == null ? 0 : (pd.panels[pn.parent].hinge || 0);
       pivot.position.x = hinge - ph;
       (pn.parent == null ? p.group : p.pivots[pn.parent]).add(pivot);
+      if (pn.lift) { const inner = new THREE.Group(); pivot.add(inner); inner.userData.outer = pivot; inner.userData.lift = pn.lift; p.pivots.push(inner); }
       const mesh = new THREE.Mesh(paperGeo(pn.poly, pn.holes || [], T, uvo), [mats.front, mats.back, mats.edge]);
       mesh.position.x = -hinge; mesh.castShadow = mesh.receiveShadow = true;
-      pivot.add(mesh); p.pivots.push(pivot);
+      if (pn.lift) p.pivots[i].add(mesh); else { pivot.add(mesh); p.pivots.push(pivot); }
     });
     // crease marks (valley = dashes, mountain = dash-dot)
     const disp = { phi: PI / 2, theta: PI / 2, crease: PI / 2 };
     const fa = pd.fold(disp);
     p.dash = dashMatBase.clone();
+    if (!pd.isBase) p.dash.clippingPlanes = design.clip;
     pd.panels.forEach((pn, i) => {
       if (pn.parent == null) return;
       const ys = creaseSpans(pd.panels[pn.parent].poly, pn.poly, pn.hinge);
@@ -876,14 +959,65 @@ function build(name) {
       for (const [y0, y1] of ys) segs.push(...dashSegs([pn.hinge, y0], [pn.hinge, y1], .32, .18, fa[i] < 0));
       pn._crease = { spans: ys, mountain: fa[i] < 0 };
       if (!segs.length) return;
-      const m = new THREE.Mesh(ribbonGeo(segs, .04, T + .002), p.dash); m.position.x = -pn.hinge; m.renderOrder = 2;
+      const m = new THREE.Mesh(ribbonGeo(segs, .055, T + .002), p.dash); m.position.x = -pn.hinge; m.renderOrder = 2;
       p.pivots[i].add(m);
+    });
+    // highlight outline: every cut edge of every panel (not the creases between panels)
+    p.hl = [];
+    pd.panels.forEach((pn, i) => {
+      const hx = [pn.hinge, ...pd.panels.filter(c => c.parent === i).map(c => c.hinge)].filter(v => v != null);
+      const segs = [];
+      for (const ring of [pn.poly, ...(pn.holes || [])]) for (let k = 0; k < ring.length; k++) {
+        const a = ring[k], b = ring[(k + 1) % ring.length];
+        if (Math.abs(a[0] - b[0]) < 1e-6 && hx.some(x => Math.abs(a[0] - x) < 1e-6)) continue;
+        segs.push([a, b]);
+      }
+      const m = new THREE.Mesh(ribbonGeo(segs, .1, T / 2), hlMat); m.position.x = -(pn.hinge || 0); m.renderOrder = 6; m.visible = false;
+      // grips: white handles on the shape's corners (or its extremes, for round shapes)
+      const ring = pn.poly, onH = v => hx.some(x => Math.abs(v[0] - x) < 1e-6);
+      // grips: a few white handles on the shape's outermost corners (convex hull, spread apart, at most 8)
+      const hull = convexHull(ring), bb = bbox([ring]), minD = .2 * Math.hypot(bb.w, bb.h);
+      const cand = hull.filter((v, k) => {
+        const a = hull[(k + hull.length - 1) % hull.length], b = hull[(k + 1) % hull.length];
+        let d = Math.abs(Math.atan2(b[1] - v[1], b[0] - v[0]) - Math.atan2(v[1] - a[1], v[0] - a[0])); if (d > PI) d = 2 * PI - d;
+        return d > .35 && !onH(v);
+      }).sort((p, q) => Math.hypot(q[0] - bb.x0 - bb.w / 2, q[1] - bb.y0 - bb.h / 2) - Math.hypot(p[0] - bb.x0 - bb.w / 2, p[1] - bb.y0 - bb.h / 2));
+      const g = [];
+      for (const v of cand) if (g.length < 8 && g.every(q => Math.hypot(q[0] - v[0], q[1] - v[1]) > minD)) g.push(v);
+      if (!g.length) {   // round shapes: top, bottom, left, right
+        const free = ring.filter(v => !onH(v));
+        for (const f of [v => -v[0], v => v[0], v => v[1], v => -v[1]]) { const v = free.reduce((m, q) => f(q) > f(m) ? q : m, free[0]); if (v && !g.includes(v) && !hx.some(x => Math.abs(v[0] - x) < .05)) g.push(v); }
+      }
+      m.userData.grips = g.map(v => new THREE.Vector3(v[0], v[1], T / 2));
+      p.pivots[i].add(m); p.hl.push(m);
     });
     for (const [pi, x, y, r, mat] of pd.decals || []) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(r, 18), mat);
       m.position.set(x - (pd.panels[pi].hinge || 0), y, T + .0025); m.renderOrder = 1;
       p.pivots[pi].add(m);
     }
+    if (pd.art) {
+      // a printed illustration on the paper itself: one canvas spanning the whole piece
+      const ob = bbox([pd.outline.outer]), PX = 90;
+      const c = makeCanvas(Math.round(ob.w * PX), Math.round(ob.h * PX));
+      pd.art(c.getContext('2d'), PX, ob);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = MAXANISO;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: .85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, clippingPlanes: design.clip });
+      p.artMat = mat;
+      pd.panels.forEach((pn, i) => {
+        const b = bbox([pn.poly]), g = new THREE.PlaneGeometry(b.w, b.h), uv = g.attributes.uv;
+        for (let k = 0; k < uv.count; k++) uv.setXY(k, (b.x0 + uv.getX(k) * b.w - ob.x0) / ob.w, (b.y0 + uv.getY(k) * b.h - ob.y0) / ob.h);
+        const m = new THREE.Mesh(g, mat); m.position.set(b.x0 + b.w / 2 - (pn.hinge || 0), b.y0 + b.h / 2, T + .002); m.renderOrder = 1; m.receiveShadow = true;
+        m.userData.role = pd.role;
+        p.pivots[i].add(m);
+      });
+    }
+    if (pd.isBase) {
+      mats.back.side = THREE.DoubleSide;
+      const wrap = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, CH, 24, 1, true, 0, PI), mats.back); wrap.position.y = CH / 2; wrap.castShadow = true;
+      p.group.add(wrap); p.spineWrap = wrap;
+    }
+    p.group.traverse(o => { if (o.isMesh && o.material !== hlMat && o.material !== p.dash) o.userData.role = pd.role; });
     design.pieces.push(p); design.byId[p.id] = p;
   }
   // mounts: where each piece sits on its host
@@ -910,7 +1044,7 @@ function creaseSpans(pa, pb, x) {
 }
 
 /* ---------------- sheets: one per paper, pieces packed like a printed template ---------------- */
-const SHEET_MAX = [25.4, 18.8], MARGIN = 1.0, GAP = .7;
+const SHEET_MAX = [24.4, 17.4], MARGIN = 1.0, GAP = .7;
 function layoutSheets(design, defs) {
   const byRole = {};
   for (const pd of defs) (byRole[pd.role] = byRole[pd.role] || []).push(pd);
@@ -1008,7 +1142,7 @@ function buildSheets(design) {
     for (const c of contours) { const rs = resample(c.pts, c.closed, .09); for (let i = 1; i < rs.length; i++) path.push([rs[i - 1], rs[i]]); path.push(null); }
     const segs = path.filter(Boolean);
     sh.path = segs;
-    sh.printLine = new THREE.Mesh(ribbonGeo(segs, .035, T + .003), printMat); sh.printLine.renderOrder = 3;
+    sh.printLine = new THREE.Mesh(ribbonGeo(segs, .058, T + .003), printMat); sh.printLine.renderOrder = 3;
     sh.gapLine = new THREE.Mesh(ribbonGeo(segs, .03, T + .0035), gapMat); sh.gapLine.renderOrder = 4;
     sh.glowLine = new THREE.Mesh(ribbonGeo(segs, .07, T + .004), glowMat); sh.glowLine.renderOrder = 5;
     sh.spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTex, color: 0xffffff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
@@ -1035,8 +1169,13 @@ function cardMatrix(out) {
   out.compose(p, q, new THREE.Vector3(1, 1, 1));
   return out;
 }
+const _rootInv = new THREE.Matrix4(), _mm = new THREE.Matrix4();
 function updatePieces() {
   const phi = PI - S.theta;
+  D.root.updateMatrixWorld(true);
+  _rootInv.copy(D.root.matrixWorld).invert();
+  const closed = smooth(PI * .45, PI, phi), spineH = SPINE * closed;
+  const baseR = D.byId.base.pivots[1];
   for (const p of D.pieces) {
     const pd = p.def;
     // where am I? blend between glued-on and lying on my sheet
@@ -1047,14 +1186,20 @@ function updatePieces() {
       // mount shift: layered paper straddling a crease sits where the offset planes meet
       if (p.crease) {
         const c = p.crease.userData.fold || 0;
-        p.mount.position.x = p.mount.userData.x0 - (pd.mount.layer || 1) * LAYER * clamp(Math.tan(c / 2), -8, 8);
+        // the base spine turns about a raised axis (h); offset planes meet at x = (h - m)·tan(c/2)
+        const h = p.crease === baseR ? spineH : 0, mz = (pd.mount.layer || 1) * LAYER;
+        const tn = Math.tan(c / 2);
+        p.mount.position.x = p.mount.userData.x0 + h * Math.min(Math.max(tn, 0), .45) - mz * clamp(tn, -1.5, 1.5);   // stays tucked inside the rounded spine
       }
       if (pd.mount.rot) { const c = p.crease ? p.crease.userData.fold || 0 : phi; p.mount.rotation.y = pd.mount.rot({ theta: PI - c }); }
       p.mount.updateMatrixWorld(true);
-      if (k <= 0) p.group.matrix.copy(p.mount.matrixWorld);
+      _mm.multiplyMatrices(_rootInv, p.mount.matrixWorld);   // into the design's own frame
+      if (k <= 0) p.group.matrix.copy(_mm);
+      else if (k >= 1 && p.pre > 0) { _mm.copy(pd._layout); _mm.elements[13] += easeSoft(Math.min(1, p.pre * 2.5)) * 2.6; p.group.matrix.copy(_mm); }
       else {
-        p.mount.matrixWorld.decompose(_v1, _q1, _s1);
+        _mm.decompose(_v1, _q1, _s1);
         pd._layout.decompose(_v2, _q2, _s1);
+        if (p.pre > 0) _v2.y += easeSoft(Math.min(1, p.pre * 2.5)) * 2.6;
         const lift = p.flyLift != null ? p.flyLift : 7;
         _v1.lerp(_v2, k); _v1.y += Math.sin(PI * k) * lift;
         _q1.slerp(_q2, k);
@@ -1064,17 +1209,39 @@ function updatePieces() {
     // fold the creases
     const crease = pd.isBase ? phi : (p.crease ? p.crease.userData.fold || 0 : phi);
     const fa = pd.fold({ phi, crease, theta: PI - crease });
-    for (let i = 1; i < p.pivots.length; i++) {
-      const f = (fa[i] || 0) * p.m;
+    if (pd.pleat && p.pre > 0 && !pd._sg) pd._sg = pd.fold({ phi: PI / 2, crease: PI / 2, theta: PI / 2 }).map(Math.sign);
+    const N = p.pivots.length;
+    for (let i = 1; i < N; i++) {
+      let f = (fa[i] || 0) * p.m;
+      if (pd.pleat && p.pre > 0) {
+        // accordion: pleats gather one after another into a tight stack, then fan open as it is glued
+        const st = (i - 1) / Math.max(1, N - 1) * .72, w = smooth(st, st + .28, p.pre);
+        const pleat = pd._sg[i] * PI * .94 * w;
+        f = lerp(pleat, fa[i] || 0, p.m);
+      }
       p.pivots[i].userData.fold = f;
-      p.pivots[i].rotation.y = -f;
+      const pv = p.pivots[i], ou = pv.userData.outer;
+      if (ou) { const h = pv.userData.lift * closed; ou.rotation.y = -f; ou.position.z = h; pv.position.z = -h; }
+      else pv.rotation.y = -f;
     }
-    p.dash.opacity = .55 * (pd.isBase ? S.baseDash : 1 - p.m);
+    if (p.spineWrap) { const h = spineH; p.spineWrap.visible = h > .02; p.spineWrap.scale.set(h + T, 1, h + T); p.spineWrap.position.z = h; }
+    p.dash.opacity = .8 * (pd.isBase ? S.baseDash : 1 - p.m);
     p.dash.visible = p.dash.opacity > .01;
     p.group.matrixWorldNeedsUpdate = true;
     p.group.updateMatrixWorld(true);
   }
+  // paper inside can never pass through the covers: clip it to the wedge between their inner faces
+  const glued = D.pieces.every(p => p.def.isBase || p.e === 0);
+  const base = D.byId.base;
+  D.clip.forEach((pl, i) => {
+    if (!glued) { pl.set(_clipUp, 1e4); return; }
+    const mw = base.pivots[i].matrixWorld;
+    _clipN.set(0, 0, 1).transformDirection(mw);
+    _clipP.set(0, 0, T * .5).applyMatrix4(mw);
+    pl.setFromNormalAndCoplanarPoint(_clipN, _clipP);
+  });
 }
+const _clipN = new THREE.Vector3(), _clipP = new THREE.Vector3(), _clipUp = new THREE.Vector3(0, 1, 0);
 function updateSheets() {
   for (const sh of D.sheets) {
     const vis = sh.away < 1;
@@ -1094,7 +1261,6 @@ function updateSheets() {
     sh.scrap.rotation.z = k * .35 * (dir[0] >= 0 ? 1 : -1);
     const op = 1 - smooth(.35, 1, a);
     for (const k2 in sh.scrapMats) { sh.scrapMats[k2].opacity = op; sh.scrapMats[k2].depthWrite = op > .98; }
-    printMat.opacity = .62;
   }
 }
 
@@ -1137,15 +1303,31 @@ function moveCamera(to, dur) {
 }
 (() => {
   let drag = null;
-  canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); lastInteract = performance.now(); hideHint(); });
+  let down = null;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  const pick = e => {
+    if (S.busy || !D) return null;
+    const r = canvas.getBoundingClientRect();
+    ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(D.root, true).find(h => h.object.userData.role && h.object.visible);
+    return hit ? hit.object.userData.role : null;
+  };
+  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); lastInteract = performance.now(); hideHint(); });
   canvas.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (!drag) { if (e.pointerType === 'mouse') { hoverRole = pick(e); canvas.classList.toggle('pick', !!hoverRole); } return; }
     userYaw -= (e.clientX - drag.x) * .005; userPitch += (e.clientY - drag.y) * .004;
     userYaw = clamp(userYaw, -1.3, 1.3); userPitch = clamp(userPitch, -.5, .9);
     drag = { x: e.clientX, y: e.clientY }; lastInteract = performance.now();
   });
   const end = () => { drag = null; canvas.classList.remove('drag'); };
-  canvas.addEventListener('pointerup', end); canvas.addEventListener('pointercancel', end);
+  canvas.addEventListener('pointerup', e => {
+    end();
+    if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) { const r = pick(e); selectRole(r && r === openRole ? null : r); }
+    down = null;
+  });
+  canvas.addEventListener('pointercancel', () => { end(); down = null; });
+  canvas.addEventListener('pointerleave', () => { if (!drag) { hoverRole = null; canvas.classList.remove('pick'); } });
   canvas.addEventListener('wheel', e => { e.preventDefault(); userZoom = clamp(userZoom * Math.exp(e.deltaY * .001), .45, 1.8); lastInteract = performance.now(); }, { passive: false });
 })();
 
@@ -1169,17 +1351,19 @@ async function takeApart() {
   const disp = D.display;
   const th0 = S.theta, st0 = S.stand, sy0 = S.sym;
   // lay the card down flat and open
-  await Promise.all([
+  const lay = Promise.all([
     moveCamera(viewFor('exploded'), 2.0),
     tween(1.6, k => { S.theta = lerp(th0, PI, k); S.stand = lerp(st0, 0, k); S.sym = lerp(sy0, 0, k); S.baseDash = k; }),
   ]);
+  await wait(1.15);
   // each piece lifts off, unfolds and settles on its sheet
   const order = assemblyOrder().reverse();
+  for (const p of order) p.pre = 0;
   const fl = order.map((p, i) => wait(i * .085).then(() => { p.flyLift = 5 + Math.random() * 3; return tween(1.15, k => { p.e = k; }, easeIO); }));
-  await Promise.all(fl);
-  // the uncut paper slides back around them
+  // the uncut paper slides back around them as the last pieces land
   for (const sh of D.sheets) setAwayDir(sh);
-  await Promise.all(D.sheets.map((sh, i) => wait(i * .07).then(() => tween(.8, k => { sh.away = 1 - k; sh.cut = 1 - k; }, easeOut))));
+  await wait(Math.max(.3, (order.length - 1) * .085 + .6));
+  await Promise.all([lay, ...fl, ...D.sheets.map((sh, i) => wait(i * .06).then(() => tween(.8, k => { sh.away = 1 - k; sh.cut = 1 - k; }, easeOut)))]);
   S.mode = 'exploded'; S.busy = false; setUI();
 }
 async function assemble() {
@@ -1187,29 +1371,33 @@ async function assemble() {
   for (const sh of D.sheets) setAwayDir(sh);
   // cut every sheet: a glowing blade traces the printed lines
   const order = D.sheets.slice().sort((a, b) => (b.items.some(i => i.pd.isBase) ? 1 : 0) - (a.items.some(i => i.pd.isBase) ? 1 : 0));
+  const aways = [];
   await Promise.all(order.map((sh, i) => wait(i * .2).then(async () => {
     const len = sh.path.length * .09;
     await tween(clamp(.7 + len * .012, 1.0, 2.2), k => { sh.cut = k; }, easeSoft);
-    await tween(1.0, k => { sh.away = k; }, t => t);
+    aways.push(tween(1.0, k => { sh.away = k; }, t => t));   // scraps fly off while the next step begins
   })));
-  // pieces lift, fold and glue themselves on, in the order you'd build it
+  // pieces lift, fold and glue themselves on, in the order you'd build it;
+  // tree tiers accordion and the snowman's body pieces fold in half on the way
+  await wait(.35);
   const ps = assemblyOrder();
   const desk = innerWidth > 860;
   moveCamera({ target: new THREE.Vector3(desk ? 4 : 0, MATH + 2, 1.5), yaw: -.12, pitch: .78, dist: (desk ? 74 : 96) }, 2.4);
-  await Promise.all(ps.map((p, i) => wait(i * (ps.length > 14 ? .16 : .24)).then(() => { p.flyLift = 6 + Math.random() * 4; return tween(1.25, k => { p.e = 1 - k; }, easeIO); })));
-  await wait(.25);
+  await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
+    if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
+    p.flyLift = 6 + Math.random() * 4;
+    return tween(p.def.pleat ? 1.5 : 1.2, k => { p.e = 1 - k; }, easeIO);
+  }))]);
+  for (const p of ps) p.pre = 0;
   // close the card to press everything flat ...
-  await tween(1.25, k => { S.theta = lerp(PI, .03, k); S.baseDash = 1 - k; }, easeIO);
-  await wait(.2);
+  await tween(1.15, k => { S.theta = lerp(PI, .03, k); S.baseDash = 1 - k; }, easeIO);
   const disp = D.display;
-  if (disp.stand) {
-    // ... stand it up ...
-    await Promise.all([tween(1.3, k => { S.stand = k; S.sym = k; }, easeIO), moveCamera(viewFor('assembled'), 1.6)]);
-  } else {
-    await Promise.all([moveCamera(viewFor('assembled'), 1.4), wait(.3)]);
-  }
-  // ... and open it. The pop-up blooms.
-  await openCard(disp.theta, 2.1);
+  // ... stand it up, and open it as it rises. The pop-up blooms.
+  const rise = disp.stand
+    ? Promise.all([tween(1.3, k => { S.stand = k; S.sym = Math.max(S.sym, k); }, easeIO), moveCamera(viewFor('assembled'), 1.6)])
+    : moveCamera(viewFor('assembled'), 1.4);
+  await wait(.85);
+  await Promise.all([rise, openCard(disp.theta, 2.1)]);
   S.mode = 'assembled'; S.busy = false; setUI();
 }
 async function openCard(target, dur) {
@@ -1246,15 +1434,16 @@ function enterAssembled(d, closed) {
 async function switchDesign(name) {
   if (S.busy || (D && D.name === name)) return;
   S.busy = true; setUI();
-  if (S.mode === 'assembled') await tween(.9, k => { S.theta = lerp(D.display.theta, .03, k); }, easeIO);
-  const old = D, slide = new THREE.Vector3();
-  if (S.mode === 'assembled') await tween(.7, k => { old.root.position.x = -easeIn(k) * 70; }, t => t);
+  const old = D;
+  if (S.mode === 'assembled') {
+    const th0 = S.theta;
+    await Promise.all([tween(.9, k => { S.theta = lerp(th0, .03, k); }, easeIO), wait(.55).then(() => tween(.7, k => { old.root.position.x = -easeIn(k) * 70; }, t => t))]);
+  }
   disposeDesign(old);
   D = build(name); S.mode = 'assembled';
   enterAssembled(D, true); renderRoles();
   D.root.position.x = 70;
-  await Promise.all([tween(.9, k => { D.root.position.x = 70 * (1 - k); }, easeOut), moveCamera(viewFor('assembled'), 1.1)]);
-  await openCard(D.display.theta, 1.9);
+  await Promise.all([tween(.9, k => { D.root.position.x = 70 * (1 - k); }, easeOut), moveCamera(viewFor('assembled'), 1.1), wait(.5).then(() => openCard(D.display.theta, 1.9))]);
   S.busy = false; setUI();
 }
 
@@ -1262,7 +1451,7 @@ async function switchDesign(name) {
    UI
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const PALETTE = ['cranberry', 'scarlet', 'blush', 'tangerine', 'gold', 'cream', 'snow', 'kraft', 'cocoa', 'forest', 'pine', 'sage', 'sky', 'winter', 'midnight', 'ink', 'silver', 'ruby'];
+const PALETTE = ['cranberry', 'scarlet', 'blush', 'tangerine', 'gold', 'cream', 'snow', 'kraft', 'cocoa', 'forest', 'pine', 'sage', 'sky', 'winter', 'midnight', 'ink', 'silver'];
 function swatchBg(id) {
   const P = PAPERS[id];
   if (P.glitter) return `radial-gradient(circle at 35% 30%, ${mixHex(P.hex, '#ffffff', .6)}, ${P.hex} 45%, ${mixHex(P.hex, '#000000', .35)})`;
@@ -1274,34 +1463,38 @@ function patThumb(pattern, color, ink) {
   const c = paperTile({ color, pattern, ink }, 256, true), s = makeCanvas(64, 44); s.getContext('2d').drawImage(c, 0, 0, 96, 96, 0, 0, 64, 44);
   return patThumbs[key] = s.toDataURL();
 }
+let openRole = null;
+function selectRole(key) {
+  openRole = key || null; renderRoles();
+}
 function renderRoles() {
   const box = $('roles'); box.innerHTML = '';
-  for (const key in D.roles) {
-    const role = D.roles[key], div = document.createElement('div'); div.className = 'role';
-    const lbl = document.createElement('div'); lbl.className = 'lbl';
-    lbl.innerHTML = `${role.name}<span>${PAPERS[role.paper.color].name}${role.paper.pattern && role.paper.pattern !== 'plain' ? ' · ' + role.paper.pattern : ''}</span>`;
-    div.appendChild(lbl);
-    if (role.patterned) {
-      const pt = document.createElement('div'); pt.className = 'pt';
-      for (const pat of PATTERNS) {
-        const b = document.createElement('button'); b.setAttribute('aria-label', pat + ' pattern');
-        b.style.backgroundImage = `url(${patThumb(pat, role.paper.color, role.paper.ink || inkFor(role.paper.color))})`;
-        if ((role.paper.pattern || 'plain') === pat) b.className = 'on';
-        b.onclick = () => { role.paper.pattern = pat; refreshRole(key); };
-        pt.appendChild(b);
-      }
-      div.appendChild(pt);
+  if (openRole && !D.roles[openRole]) openRole = null;
+  $('papers').classList.toggle('shut', !openRole);
+  if (!openRole) return;
+  const key = openRole, role = D.roles[key];
+  $('papersHead').textContent = role.name;
+  const opts = document.createElement('div'); opts.className = 'opts';
+  if (role.patterned) {
+    const pt = document.createElement('div'); pt.className = 'pt';
+    for (const pat of PATTERNS) {
+      const b = document.createElement('button'); b.setAttribute('aria-label', pat + ' pattern');
+      b.style.backgroundImage = `url(${patThumb(pat, role.paper.color, role.paper.ink || inkFor(role.paper.color))})`;
+      if ((role.paper.pattern || 'plain') === pat) b.className = 'on';
+      b.onclick = () => { role.paper.pattern = pat; refreshRole(key); };
+      pt.appendChild(b);
     }
-    const sw = document.createElement('div'); sw.className = 'sw';
-    for (const id of PALETTE) {
-      if (role.patterned && PAPERS[id].glitter) continue;
-      const b = document.createElement('button'); b.style.background = swatchBg(id); b.title = PAPERS[id].name; b.setAttribute('aria-label', PAPERS[id].name);
-      if (role.paper.color === id) b.className = 'on';
-      b.onclick = () => { role.paper.color = id; role.paper.ink = null; refreshRole(key); };
-      sw.appendChild(b);
-    }
-    div.appendChild(sw); box.appendChild(div);
+    opts.appendChild(pt);
   }
+  const sw = document.createElement('div'); sw.className = 'sw';
+  for (const id of PALETTE) {
+    if (role.patterned && PAPERS[id].glitter) continue;
+    const b = document.createElement('button'); b.style.background = swatchBg(id); b.title = PAPERS[id].name; b.setAttribute('aria-label', PAPERS[id].name);
+    if (role.paper.color === id) b.className = 'on';
+    b.onclick = () => { role.paper.color = id; role.paper.ink = null; refreshRole(key); };
+    sw.appendChild(b);
+  }
+  opts.appendChild(sw); box.appendChild(opts);
 }
 function refreshRole(key) {
   const role = D.roles[key];
@@ -1318,13 +1511,19 @@ function refreshRole(key) {
 function setUI() {
   const busy = S.busy;
   $('toggleBtn').disabled = busy; $('printBtn').disabled = busy;
-  for (const b of document.querySelectorAll('#styles button')) { b.disabled = busy; const on = D && b.dataset.style === D.name; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-  $('toggleLbl').textContent = S.mode === 'exploded' ? 'Fold it together' : 'Take apart';
+  if (!busy && S.pending) { const n = S.pending; S.pending = null; speed = 1; if (D && n !== D.name) { setTimeout(() => switchDesign(n)); } }
+  const shown = S.pending || (D && D.name);
+  for (const b of document.querySelectorAll('#styles button')) { const on = b.dataset.style === shown; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  $('toggleLbl').textContent = S.mode === 'exploded' ? 'Construct' : 'Deconstruct';
   const showOpen = S.mode === 'assembled' && !busy;
   $('openCtl').hidden = !showOpen; $('openSep').hidden = !showOpen;
 }
 $('toggleBtn').onclick = () => { if (S.busy) return; hideHint(); S.mode === 'assembled' ? takeApart() : assemble(); };
-for (const b of document.querySelectorAll('#styles button')) b.onclick = () => switchDesign(b.dataset.style);
+for (const b of document.querySelectorAll('#styles button')) b.onclick = () => {
+  // mid-animation: jump the toggle right away, hurry the current animation, then switch
+  if (S.busy) { S.pending = b.dataset.style === D.name ? null : b.dataset.style; speed = S.pending ? 7 : 1; setUI(); return; }
+  switchDesign(b.dataset.style);
+};
 $('openRange').oninput = e => {
   if (S.busy || S.mode !== 'assembled') return;
   const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
@@ -1332,8 +1531,24 @@ $('openRange').oninput = e => {
 $('printBtn').onclick = e => { e.stopPropagation(); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
 for (const b of document.querySelectorAll('#printPop button')) b.onclick = () => { $('printPop').hidden = true; printTemplates(b.dataset.print === 'color'); };
-if (innerWidth <= 860) $('papers').classList.add('collapsed');
-$('papersHead').onclick = () => { if (innerWidth <= 860) $('papers').classList.toggle('collapsed'); };
+$('papersClose').onclick = () => selectRole(null);
+(() => {
+  // drag the paper panel anywhere on screen
+  const el = $('papers'); let st = null;
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    const r = el.getBoundingClientRect();
+    st = { dx: e.clientX - r.left, dy: e.clientY - r.top }; el.setPointerCapture(e.pointerId); el.classList.add('dragging');
+  });
+  el.addEventListener('pointermove', e => {
+    if (!st) return;
+    const x = clamp(e.clientX - st.dx, 4, innerWidth - el.offsetWidth - 4), y = clamp(e.clientY - st.dy, 4, innerHeight - el.offsetHeight - 4);
+    el.classList.add('moved'); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.right = 'auto'; el.style.bottom = 'auto';
+  });
+  const up = () => { st = null; el.classList.remove('dragging'); };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+})();
+addEventListener('keydown', e => { if (e.key === 'Escape') selectRole(null); });
 function hideHint() { $('hint').style.opacity = 0; }
 addEventListener('keydown', e => { if (e.key === ' ' && S.busy) { speed = 4; } });
 addEventListener('keyup', e => { if (e.key === ' ') speed = 1; });
@@ -1341,58 +1556,96 @@ addEventListener('keyup', e => { if (e.key === ' ') speed = 1; });
 /* =====================================================================
    Printable templates: one true-scale page per sheet of paper
    ===================================================================== */
-function svgPath(pts, closed = true) { return 'M' + pts.map(p => p[0].toFixed(3) + ' ' + p[1].toFixed(3)).join('L') + (closed ? 'Z' : ''); }
+// A small hand-written PDF writer: vector cut/fold lines, true scale, one Letter page per sheet.
+const PT = 72 / 2.54;   // points per cm
+function pdfNum(v) { return (Math.round(v * 100) / 100).toString(); }
+function rgbOf(hex) { return hexRGB(hex).map(v => pdfNum(v / 255)).join(' '); }
+function makePDF(pages, images) {
+  // pages: [{ content: string }], images: [{ name, w, h, bytes:Uint8Array }]
+  const enc = new TextEncoder(), parts = [], offsets = [];
+  let len = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); len += b.length; };
+  const objs = [];   // each: function writing body after "n 0 obj\n"
+  const add = f => { objs.push(f); return objs.length; };
+  const catalog = add(null), pagesObj = add(null), font = add(() => push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'));
+  const imgIds = images.map(im => add(() => {
+    push(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>\nstream\n`);
+    push(im.bytes); push('\nendstream');
+  }));
+  const xo = images.length ? `/XObject << ${images.map((im, i) => `/${im.name} ${imgIds[i]} 0 R`).join(' ')} >>` : '';
+  const pageIds = pages.map(pg => {
+    const c = add(() => { const b = enc.encode(pg.content); push(`<< /Length ${b.length} >>\nstream\n`); push(b); push('\nendstream'); });
+    return add(() => push(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 ${font} 0 R >> ${xo} >> /Contents ${c} 0 R >>`));
+  });
+  objs[catalog - 1] = () => push(`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`);
+  objs[pagesObj - 1] = () => push(`<< /Type /Pages /Kids [${pageIds.map(i => i + ' 0 R').join(' ')}] /Count ${pageIds.length} >>`);
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'.replace(/[\u0080-ÿ]/g, 'x'));
+  objs.forEach((f, i) => { offsets.push(len); push(`${i + 1} 0 obj\n`); f(); push('\nendobj\n'); });
+  const xref = len;
+  push(`xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offsets.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  push(`trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+const pdfText = t => t.replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, '-');
 function printTemplates(color) {
+  const images = [], imgFor = {};
   const pages = [];
-  D.sheets.forEach((sh, si) => {
-    const role = D.roles[sh.role], H = sh.h, pid = 'pt' + si;
-    const fy = p => [p[0], H - p[1]];       // svg y grows downward
-    let defs = '', fill = 'none';
-    if (color) {
-      const tile = paperTile(role.paper, 512, true).toDataURL();
-      defs = `<pattern id="${pid}" patternUnits="userSpaceOnUse" width="${TILE}" height="${TILE}"><image href="${tile}" width="${TILE}" height="${TILE}" preserveAspectRatio="none"/></pattern>`;
-      fill = `url(#${pid})`;
+  const M = 16, HEAD = 30;
+  D.sheets.forEach(sh => {
+    const role = D.roles[sh.role], P = PAPERS[role.paper.color];
+    const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
+    if (patterned && !imgFor[sh.role]) {
+      const c = paperTile(role.paper, 512, true), bin = atob(c.toDataURL('image/jpeg', .92).split(',')[1]);
+      const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      imgFor[sh.role] = 'Im' + images.length; images.push({ name: imgFor[sh.role], w: 512, h: 512, bytes });
     }
-    let body = '';
-    // placement guides from pieces glued onto this sheet's pieces
+    // sheet sits under the header, centred across the page
+    const ox = (792 - sh.w * PT) / 2, oy = 612 - M - HEAD - sh.h * PT;
+    const X = u => pdfNum(ox + u * PT), Y = v => pdfNum(oy + v * PT);
+    const path = (pts, close = true) => pts.map((p, i) => `${X(p[0])} ${Y(p[1])} ${i ? 'l' : 'm'}`).join('\n') + (close ? '\nh' : '');
+    let c = '';
+    // header & key
+    c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(role.name)}) Tj ET\n`;
+    c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 24} Td (${pdfText(P.name + (role.paper.pattern && role.paper.pattern !== 'plain' ? ' - ' + role.paper.pattern : '') + (color ? '' : '  -  print on this colour of card stock'))}) Tj ET\n`;
+    const kx = 792 - M - 250, ky = 612 - M - 14;
+    c += `0.12 0.1 0.08 RG 0.8 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
+    c += `0.25 0.22 0.2 RG 0.7 w [3.5 2] 0 d ${kx + 60} ${ky} m ${kx + 82} ${ky} l S BT /F1 8.5 Tf ${kx + 87} ${ky - 3} Td (fold) Tj ET\n`;
+    c += `0.55 0.55 0.55 RG 0.7 w 1 J [0.1 2.2] 0 d ${kx + 122} ${ky} m ${kx + 144} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 149} ${ky - 3} Td (glue here) Tj ET\n`;
+    // sheet edge
+    c += `0.78 0.78 0.78 RG 0.4 w [3 3] 0 d ${path(rect(0, 0, sh.w, sh.h))} S\n`;
     for (const it of sh.items) {
-      const O = p => fy([p[0] + it.ox, p[1] + it.oy]);
-      const pd = it.pd;
-      const holes = pd.outline.holes.map(h => svgPath(h.map(O))).join('');
-      body += `<path d="${svgPath(pd.outline.outer.map(O))}${holes}" fill="${fill}" fill-rule="evenodd" stroke="#222" stroke-width=".03"/>`;
-      for (const t of pd.tabs || []) body += `<path d="${svgPath(t.map(O))}" fill="rgba(0,0,0,.06)" stroke="none"/>`;
+      const pd = it.pd, O = p => [p[0] + it.ox, p[1] + it.oy];
+      const shape = path(pd.outline.outer.map(O)) + '\n' + pd.outline.holes.map(h => path(h.map(O))).join('\n');
+      if (color) {
+        if (patterned) {
+          const bb = bbox([pd.outline.outer.map(O)]), t = TILE * PT, x0 = Math.floor(bb.x0 / TILE) * TILE, y0 = Math.floor(bb.y0 / TILE) * TILE;
+          c += `q ${shape}\nW* n\n`;
+          for (let u = x0; u < bb.x1; u += TILE) for (let v = y0; v < bb.y1; v += TILE) c += `q ${pdfNum(t)} 0 0 ${pdfNum(t)} ${X(u)} ${Y(v)} cm /${imgFor[sh.role]} Do Q\n`;
+          c += 'Q\n';
+        } else c += `${rgbOf(P.hex)} rg ${shape}\nf*\n`;
+      }
+      for (const tb of pd.tabs || []) c += `0 0 0 rg /GS0 gs q 0.9 0.9 0.9 rg ${path(tb.map(O))} f Q\n`.replace('/GS0 gs ', '');
+      // where other pieces get glued onto this one
       for (const p2 of D.pieces) {
         const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
         const gs = p2.def.guides ? (p2.def.guideAbs ? p2.def.guides : p2.def.guides.map(g => shift(g, m.x, m.y))) : [shift(p2.def.outline.outer, m.x, m.y)];
-        for (const g of gs) body += `<path d="${svgPath(g.map(O))}" fill="none" stroke="#999" stroke-width=".025" stroke-dasharray=".06 .14" stroke-linecap="round"/>`;
+        for (const g of gs) c += `${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.6 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
       }
       for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
-        const a = O([pn.hinge, y0]), b = O([pn.hinge, y1]);
-        body += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#444" stroke-width=".025" stroke-dasharray="${pn._crease.mountain ? '.35 .12 .04 .12' : '.3 .18'}"/>`;
+        const A = O([pn.hinge, y0]), B = O([pn.hinge, y1]);
+        c += `0.25 0.22 0.2 RG 0.7 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`;
       }
-      for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); body += `<path d="M${A[0]} ${A[1]}L${B[0]} ${B[1]}" stroke="#222" stroke-width=".03"/>`; }
+      c += `0.1 0.08 0.07 RG 0.75 w [] 0 d 1 j ${shape}\nS\n`;
+      for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); c += `0.1 0.08 0.07 RG 0.75 w [] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
     }
-    pages.push(`<section><header><i style="background:${color ? swatchBg(role.paper.color) : '#fff'}"></i>${role.name} <span>${PAPERS[role.paper.color].name}</span></header>
-      <svg xmlns="http://www.w3.org/2000/svg" width="${sh.w}cm" height="${sh.h}cm" viewBox="0 0 ${sh.w} ${sh.h}"><defs>${defs}</defs>
-      <rect x="0" y="0" width="${sh.w}" height="${sh.h}" fill="none" stroke="#ccc" stroke-width=".02" stroke-dasharray=".2 .2"/>${body}</svg></section>`);
+    pages.push({ content: c });
   });
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>Pop-up card templates</title><style>
-    @page{size:letter landscape;margin:.45in}
-    body{margin:0;font:11px system-ui,sans-serif;color:#333}
-    section{page-break-after:always;break-after:page}
-    section:last-child{page-break-after:auto}
-    header{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-weight:600}
-    header span{font-weight:400;color:#777}
-    header i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2)}
-    .key{display:flex;gap:18px;color:#666;margin-bottom:10px}.key b{display:inline-block;width:26px;border-top:1.5px solid #222;vertical-align:middle;margin-right:6px}
-    .key b.v{border-top-style:dashed}.key b.g{border-top:1.5px dotted #999}
-    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  </style></head><body><div class="key"><span><b></b>cut</span><span><b class="v"></b>fold</span><span><b class="g"></b>glue here</span></div>${pages.join('')}</body></html>`;
-  const fr = document.createElement('iframe');
-  fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-  document.body.appendChild(fr);
-  fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
-  setTimeout(() => { fr.contentWindow.focus(); fr.contentWindow.print(); setTimeout(() => fr.remove(), 4000); }, 350);
+  const blob = makePDF(pages, images);
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = `pop-up-card-${D.name}-${color ? 'colour' : 'outlines'}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  return blob;
 }
 
 /* =====================================================================
@@ -1407,7 +1660,7 @@ let last = performance.now();
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
   stepTweens(dt);
-  updatePieces(); updateSheets();
+  updatePieces(); updateSheets(); updateHighlight(t);
   applyCamera(t);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1426,7 +1679,7 @@ requestAnimationFrame(frame);
   S.busy = false; setUI();
   window.__ready = true;
 })();
-window.__S = S; window.__dbg = { get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v };
+window.__S = S; window.__dbg = { get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = z; } };
 </script>
 </body>
 </html>
