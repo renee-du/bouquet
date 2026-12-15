@@ -78,6 +78,20 @@ canvas.pick{cursor:pointer}
 .openctl,.sep{transition:max-width .45s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .45s cubic-bezier(.2,.8,.2,1),padding .45s cubic-bezier(.2,.8,.2,1);max-width:240px;overflow:hidden;white-space:nowrap}
 .openctl.off,.sep.off{max-width:0;opacity:0;padding-left:0;padding-right:0;margin-right:-8px;pointer-events:none}
 .openctl.dim{opacity:.45}
+.player{display:flex;align-items:center;gap:10px;padding:0 6px 0 2px;max-width:420px;overflow:hidden;white-space:nowrap;transition:max-width .45s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .45s cubic-bezier(.2,.8,.2,1),padding .45s}
+.player.off{max-width:0;opacity:0;padding:0;margin-right:-8px;pointer-events:none}
+.pbtn{width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.06);display:grid;place-items:center;cursor:pointer;flex:none;color:var(--ink)}
+.pbtn:hover{background:rgba(0,0,0,.1)}
+.pbtn svg{width:16px;height:16px}
+.pbtn .i-play,.pbtn.paused .i-pause{display:none}
+.pbtn.paused .i-play{display:block}
+.prog{-webkit-appearance:none;appearance:none;width:190px;height:18px;background:transparent;cursor:pointer;flex:none;--p:0%}
+.prog::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--p) 100% no-repeat,rgba(0,0,0,.12)}
+.prog::-moz-range-track{height:5px;border-radius:3px;background:rgba(0,0,0,.12)}
+.prog::-moz-range-progress{height:5px;border-radius:3px;background:var(--ink)}
+.prog::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--ink);margin-top:-4px;box-shadow:0 0 0 3px rgba(255,255,255,.9);transition:transform .15s}
+.prog::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px rgba(255,255,255,.9)}
+.prog:hover::-webkit-slider-thumb,.prog:active::-webkit-slider-thumb{transform:scale(1.2)}
 
 .pop{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);width:min(340px,calc(100% - 24px));background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:16px;
   box-shadow:0 1px 2px rgba(0,0,0,.06),0 16px 40px -12px rgba(40,25,15,.35);display:flex;flex-direction:column;gap:14px;animation:popIn .18s ease}
@@ -145,6 +159,11 @@ canvas.pick{cursor:pointer}
     <input type="range" id="openRange" min="0" max="100" value="100" aria-label="How far the card is open">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6 2.8 4v11.4l7.2 2.6zM10 6.6 17.2 4v11.4L10 18z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 12.2h3.2v3.6H8.4z" fill="currentColor"/></svg></label>
   <div class="sep" id="openSep"></div>
+  <div class="player off" id="player">
+    <button class="pbtn" id="playBtn" aria-label="Pause" title="Pause (space)"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L7.4 4.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
+    <input type="range" class="prog" id="progRange" min="0" max="1000" value="0" step="1" aria-label="Animation progress: drag to scrub">
+  </div>
+  <div class="sep off" id="playerSep"></div>
   <button class="btn primary" id="toggleBtn">
     <svg class="ico-de" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="m4.8 4.4 3.3 1.1-1.1 3.3-3.3-1.1z"/><path d="m12.4 3.6 3.4-.6.6 3.4-3.4.6z"/><path d="M8.4 9.6 7.6 10.4M11.8 9.4l.8.8" stroke-width="1.1" opacity=".7"/></svg>
     <svg class="ico-co" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="M6.6 7.2h6.8v4.6H6.6z" fill="currentColor" fill-opacity=".18"/><path d="M10 7.2v4.6"/><path d="M15.6 2.6v2.6M14.3 3.9h2.6" stroke-width="1.2"/></svg>
@@ -832,11 +851,11 @@ const DESIGNS = {
     const pieces = [basePiece('card'), liner];
     pieces.push(prism('trunk', 'trunk', 1.0, .9, 3.0, { host: 'liner', panel: 0, x: 0, y: .5, layer: 1, crease: ['liner', 1] }));
     // [distance of glue tab from the spine, height, top]
-    const tiers = [[5.4, 2.7, 6.0], [4.4, 2.5, 7.8], [3.4, 2.3, 9.5], [2.5, 2.1, 11.0], [1.6, 1.9, 12.3], [.9, 1.6, 13.4]];
+    // glue tabs are spaced so no two tiers (or the star stand) share a glue spot
+    const tiers = [[5.7, 2.7, 5.6], [4.65, 2.5, 7.4], [3.65, 2.3, 9.1], [2.7, 2.1, 10.6], [1.8, 1.9, 11.9], [.95, 1.6, 13.0]];
     tiers.forEach(([s, h, yTop], i) => pieces.push(tier('tier' + i, 'tree', s, 1.0 - i * .05, h, .55 - i * .04, yTop)));
-    pieces.push(prism('starmount', 'star', 1.0, .7, .9, { host: 'liner', panel: 0, x: 0, y: 12.7, layer: 1, crease: ['liner', 1] }));
-    const sp = pieces[pieces.length - 1];
-    pieces.push(vfold('star', 'star', star(0, 0, 1.5, .64), { host: 'starmount', panel: 1, x: 0, y: .75, layer: 1, crease: ['starmount', 2] }));
+    pieces.push(prism('starmount', 'star', .8, .6, .75, { host: 'liner', panel: 0, x: 0, y: 13.1, layer: 1, crease: ['liner', 1] }));
+    pieces.push(vfold('star', 'star', star(0, 0, 1.4, .6), { host: 'starmount', panel: 1, x: 0, y: .6, layer: 1, crease: ['starmount', 2] }));
     return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
   },
 
@@ -1295,8 +1314,9 @@ function viewFor(mode) {
   }
   const mobile = innerWidth < 860, aspect = innerWidth / innerHeight;
   const f = aspect < 1 ? .72 / Math.max(aspect, .45) : 1;
-  if (D.display.stand) return { target: new THREE.Vector3(mobile ? 0 : 1.5, 7.2, -1.2), yaw: -.08, pitch: .36, dist: 62 * f };
-  return { target: new THREE.Vector3(mobile ? 0 : 1.5, 1, .8), yaw: -.05, pitch: .98, dist: 66 * f };
+  // centred on the spine, square to the screen, so the card lines up with the style toggle and the toolbar
+  if (D.display.stand) return { target: new THREE.Vector3(0, 7.2, -1.2), yaw: 0, pitch: .36, dist: 62 * f };
+  return { target: new THREE.Vector3(0, 1, .8), yaw: 0, pitch: .98, dist: 66 * f };
 }
 function applyCamera(t) {
   const yaw = cam.yaw + userYaw + (S.mode === 'assembled' && !S.busy ? Math.sin(t * .00023) * .06 * clamp((t - lastInteract - 2500) / 3000, 0, 1) : 0);
@@ -1350,16 +1370,16 @@ const tweens = new Set();
 let speed = 1;
 function tween(dur, fn, ease = easeIO) { return new Promise(res => { const tw = { t: 0, dur: dur * (reduceMotion ? .35 : 1), fn, ease, res }; tweens.add(tw); }); }
 const wait = d => tween(d, () => { });
-function stepTweens(dt) {
+function stepTweens(dt, raw) {
   for (const tw of [...tweens]) {
-    tw.t += dt * speed; const k = Math.min(1, tw.t / tw.dur);
+    tw.t += raw ? dt : dt * speed; const k = Math.min(1, tw.t / tw.dur);
     tw.fn(tw.ease(k), k);
     if (k >= 1) { tweens.delete(tw); tw.res(); }
   }
 }
 const assemblyOrder = () => D.pieces.filter(p => !p.def.isBase);
-async function takeApart() {
-  S.busy = true; S.apart = true; setUI();
+async function takeApartAnim() {
+  S.busy = true; S.apart = true;
   const disp = D.display;
   const th0 = S.theta, st0 = S.stand, sy0 = S.sym;
   // lay the card down flat and open
@@ -1376,10 +1396,10 @@ async function takeApart() {
   for (const sh of D.sheets) setAwayDir(sh);
   await wait(Math.max(.3, (order.length - 1) * .085 + .6));
   await Promise.all([lay, ...fl, ...D.sheets.map((sh, i) => wait(i * .06).then(() => tween(.8, k => { sh.away = 1 - k; sh.cut = 1 - k; }, easeOut)))]);
-  S.mode = 'exploded'; S.busy = false; setUI();
+  S.mode = 'exploded';
 }
-async function assemble() {
-  S.busy = true; setUI();
+async function assembleAnim() {
+  S.busy = true;
   for (const sh of D.sheets) setAwayDir(sh);
   // cut every sheet: a glowing blade traces the printed lines
   const order = D.sheets.slice().sort((a, b) => (b.items.some(i => i.pd.isBase) ? 1 : 0) - (a.items.some(i => i.pd.isBase) ? 1 : 0));
@@ -1410,8 +1430,64 @@ async function assemble() {
     : moveCamera(viewFor('assembled'), 1.4);
   await wait(.85);
   await Promise.all([rise, openCard(disp.theta, 2.1)]);
-  S.mode = 'assembled'; S.apart = false; S.busy = false; setUI();
+  S.mode = 'assembled'; S.apart = false;
 }
+
+/* ---------------------------------------------------------------------
+   Scrubbable timelines. A construct / deconstruct choreography is run once, instantly, on a
+   simulated clock and every frame of its state is recorded; playback then just reads the
+   recording, so the progress bar can be dragged backwards and forwards freely.
+   --------------------------------------------------------------------- */
+const TL_DT = 1 / 60;
+function captureState() {
+  return {
+    s: [S.theta, S.stand, S.sym, S.baseDash],
+    p: D.pieces.map(p => [p.e, p.pre || 0, p.flyLift == null ? 7 : p.flyLift]),
+    h: D.sheets.map(sh => [sh.cut, sh.away]),
+    c: [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist],
+  };
+}
+function applyState(a, b, k) {
+  const L = (x, y) => x + (y - x) * k;
+  [S.theta, S.stand, S.sym, S.baseDash] = a.s.map((v, i) => L(v, b.s[i]));
+  D.pieces.forEach((p, i) => { p.e = L(a.p[i][0], b.p[i][0]); p.pre = L(a.p[i][1], b.p[i][1]); p.flyLift = b.p[i][2]; });
+  D.sheets.forEach((sh, i) => { sh.cut = L(a.h[i][0], b.h[i][0]); sh.away = L(a.h[i][1], b.h[i][1]); });
+  const c = a.c.map((v, i) => L(v, b.c[i]));
+  cam.target.set(c[0], c[1], c[2]); cam.yaw = c[3]; cam.pitch = c[4]; cam.dist = c[5];
+}
+async function recordTimeline(anim) {
+  S.sim = true;
+  const frames = [captureState()];
+  let done = false; anim().then(() => { done = true; });
+  for (let n = 0; !done && n < 60 * 90; n++) {
+    stepTweens(TL_DT, true);
+    for (let i = 0; i < 16 && !done; i++) await Promise.resolve();
+    frames.push(captureState());
+  }
+  S.sim = false;
+  return { frames, dur: (frames.length - 1) * TL_DT, t: 0, playing: true, design: D };
+}
+function seekTimeline(t) {
+  const tl = S.tl; tl.t = clamp(t, 0, tl.dur);
+  const f = tl.t / TL_DT, i = Math.min(tl.frames.length - 2, Math.floor(f));
+  applyState(tl.frames[i], tl.frames[i + 1] || tl.frames[i], clamp(f - i, 0, 1));
+}
+function stepTimeline(dt) {
+  const tl = S.tl; updatePlayer(); if (!tl || tl.design !== D) return;
+  if (tl.playing && !tl.dragging) {
+    seekTimeline(tl.t + dt * speed);
+    if (tl.t >= tl.dur) { tl.playing = false; setPlayIcon(); }
+  }
+  const atEnd = tl.t >= tl.dur - 1e-6;
+  if (S.busy === atEnd) { S.busy = !atEnd; setUI(); }   // the card is usable again once the timeline reaches its end
+}
+async function runTimeline(anim) {
+  S.busy = true; setUI();
+  const tl = await recordTimeline(anim);
+  S.tl = tl; seekTimeline(0); S.busy = true; setUI(); setPlayIcon();
+}
+const takeApart = () => runTimeline(takeApartAnim);
+const assemble = () => runTimeline(assembleAnim);
 async function openCard(target, dur) {
   const th0 = S.theta, sy0 = S.sym;
   await tween(dur, k => { S.theta = lerp(th0, target, k); S.sym = lerp(sy0, 1, Math.min(1, k * 1.4)); }, t => {
@@ -1470,6 +1546,7 @@ async function switchDesign(name) {
     const th0 = S.theta;
     await Promise.all([tween(.7, k => { S.theta = lerp(th0, .03, k); }, easeIO), wait(.35).then(() => tween(.6, k => { old.root.position.x = -easeIn(k) * 70; }, t => t))]);
   }
+  S.tl = null;
   old.root.visible = false;   // kept, so coming back is instant (and remembers your papers)
   D = getDesign(name); S.mode = 'assembled'; S.apart = false; setUI();
   for (const p of D.pieces) p.pre = 0;
@@ -1557,7 +1634,7 @@ function setUI() {
 $('toggleBtn').onclick = () => { if (S.busy) return; hideHint(); S.mode === 'assembled' ? takeApart() : assemble(); };
 for (const b of document.querySelectorAll('#styles button')) b.onclick = () => {
   // mid-animation: jump the toggle right away, hurry the current animation, then switch
-  if (S.busy) { S.pending = b.dataset.style === D.name ? null : b.dataset.style; speed = S.pending ? 7 : 1; setUI(); return; }
+  if (S.busy) { S.pending = b.dataset.style === D.name ? null : b.dataset.style; speed = S.pending ? 7 : 1; if (S.pending && S.tl) { S.tl.playing = true; setPlayIcon(); } setUI(); return; }
   switchDesign(b.dataset.style);
 };
 $('openRange').oninput = e => {
@@ -1588,8 +1665,16 @@ $('papersClose').onclick = () => selectRole(null);
 })();
 addEventListener('keydown', e => { if (e.key === 'Escape') selectRole(null); });
 function hideHint() {}
-addEventListener('keydown', e => { if (e.key === ' ' && S.busy) { speed = 4; } });
-addEventListener('keyup', e => { if (e.key === ' ') speed = 1; });
+// animation player: play / pause, and a progress bar you can drag to scrub back and forth
+$('playBtn').onclick = togglePlay;
+{
+  const r = $('progRange');
+  r.addEventListener('pointerdown', () => { if (S.tl) { S.tl.dragging = true; S.tl.wasPlaying = S.tl.playing; } });
+  r.addEventListener('input', () => { if (S.tl) { seekTimeline(r.value / 1000 * S.tl.dur); updatePlayer(); } });
+  const up = () => { const tl = S.tl; if (tl && tl.dragging) { tl.dragging = false; tl.playing = tl.wasPlaying && tl.t < tl.dur; setPlayIcon(); } };
+  r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up); r.addEventListener('change', up);
+}
+addEventListener('keydown', e => { if (e.key === ' ' && S.tl && !e.target.closest('input,button')) { e.preventDefault(); togglePlay(); } });
 
 /* =====================================================================
    Printable templates: one true-scale page per sheet of paper
@@ -1625,33 +1710,96 @@ function makePDF(pages, images) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 const pdfText = t => t.replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, '-');
+// a short, specific name for each printed piece
+function pieceLabel(pd, roleKey) {
+  const id = pd.id, stem = id.replace(/\d+$/, ''), n = +(id.match(/\d+$/) || [0])[0];
+  const count = D.pieces.filter(p => p.def.id.replace(/\d+$/, '') === stem).length;
+  const gift = i => (D.roles['box' + (i + 1)] || {}).name || 'Gift';
+  const fixed = { base: 'Card', liner: 'Inside sheet', head: 'Snowman head', hat: 'Hat', band: 'Hat band', scarf: 'Scarf', nose: 'Carrot nose',
+    ground: 'Snowbank', trunk: 'Trunk', starmount: 'Star stand', bow: 'Bow', twigL: 'Left arm', twigR: 'Right arm' };
+  if (fixed[id]) return fixed[id];
+  if (stem === 'wrap') return gift(n);
+  if (stem === 'ribA') return `${gift(n)} ribbon (front)`;
+  if (stem === 'ribB') return `${gift(n)} ribbon (back)`;
+  if (stem === 'tier') return `Tree tier ${n + 1}${n === 0 ? ' (bottom)' : n === count - 1 ? ' (top)' : ''}`;
+  if (stem === 'body') return `Snowman body ${n + 1} of ${count}`;
+  if (stem === 'flake') return `Snowflake ${n + 1} of ${count}`;
+  if (stem === 'star') return count > 1 ? `Star ${n + 1} of ${count}` : 'Star';
+  return D.roles[roleKey].name;
+}
 function printTemplates(color) {
   const images = [], imgFor = {};
   const pages = [];
   const M = 16, HEAD = 30;
   // pack every piece onto as few pages as possible
-  const PW = (792 - 2 * M) / PT, PH = (612 - 2 * M - HEAD) / PT, G = .6;
+  const PW = (792 - 2 * M) / PT, PH = (612 - 2 * M - HEAD) / PT, G = .6, LBL = .5;
   const groups = {};
   for (const sh of D.sheets) for (const it of sh.items) {
-    const key = 'all';
-    (groups[key] = groups[key] || []).push({ pd: it.pd, roleKey: sh.role, bb: bbox([it.pd.outline.outer]) });
+    const key = it.pd.isBase ? 'card' : 'all';   // the card itself always gets a page of its own
+    const bb = bbox([it.pd.outline.outer]), lw = pieceLabel(it.pd, sh.role).length * 7 * .5 / PT + .2;
+    // room for the label: underneath, or running up the side of a thin piece
+    const side = lw > bb.w && bb.w < 1.2 && bb.h >= lw;
+    (groups[key] = groups[key] || []).push({ pd: it.pd, roleKey: sh.role, side, bb: side ? { ...bb, x1: bb.x1 + LBL - .1, w: bb.w + LBL - .1 } : { ...bb, w: Math.max(bb.w, lw), x1: bb.x0 + Math.max(bb.w, lw), h: bb.h + LBL } });
   }
+  // keep like pieces together: pieces of one paper form a cluster (all the stars, all the tree tiers),
+  // a piece glued onto another small piece joins its cluster (the star with its stand), and each cluster is
+  // laid out as one block in reading order on the first page with room for all of it
   const layout = [];
+  const partnerOf = it => { const h = it.pd.mount && it.pd.mount.host; return h && h !== 'base' && h !== 'liner' ? h : null; };
   for (const key in groups) {
-    const list = groups[key].sort((p, q) => q.bb.h - p.bb.h || q.bb.w - p.bb.w);
-    for (const it of list) {
-      // first fit: try every open page of this group before starting a new one
-      if (layout.some(l => l.key === key && l.place(it))) continue;
-      const pg = { key, items: [], rows: [], w: 0, h: 0 };
-      // shelf rows, top to bottom (row.y is measured down from the top of the page's content)
-      pg.place = it2 => {
-        const { w, h } = it2.bb;
-        for (const row of pg.rows) if (row.x + w <= PW + 1e-6 && h <= row.h + 1e-6) { pg.items.push({ ...it2, x: row.x, row }); row.x += w + G; pg.w = Math.max(pg.w, row.x - G); return true; }
-        const y = pg.rows.length ? pg.h + G : 0;
-        if (pg.items.length && (y + h > PH + 1e-6 || w > PW + 1e-6)) return false;
-        const row = { x: w + G, y, h }; pg.rows.push(row); pg.items.push({ ...it2, x: 0, row }); pg.w = Math.max(pg.w, w); pg.h = y + h; return true;
-      };
-      layout.push(pg); pg.place(it);
+    const byRole = {};
+    const kind = r => r.replace(/\d+$/, '');   // the three gift papers count as one kind
+    for (const it of groups[key]) (byRole[kind(it.roleKey)] = byRole[kind(it.roleKey)] || []).push(it);
+    for (const k in byRole) for (const it of byRole[k].slice()) {
+      const host = partnerOf(it), home = host && Object.keys(byRole).find(r => byRole[r].some(o => o.pd.id === host));
+      if (home && home !== k) { byRole[k] = byRole[k].filter(o => o !== it); byRole[home].push(it); }
+    }
+    const clusters = Object.values(byRole).filter(c => c.length).map(c => {
+      const order = p => D.pieces.findIndex(o => o.def === p.pd);
+      c.sort((p, q) => order(p) - order(q));   // in build order: Star 1, 2, 3 ... / bottom, middle, top gift
+      // partners straight after the piece they glue to
+      for (const it of c.slice()) { const host = partnerOf(it), j = c.findIndex(o => o.pd.id === host); if (j >= 0) { c.splice(c.indexOf(it), 1); c.splice(c.findIndex(o => o.pd.id === host) + 1, 0, it); } }
+      return c;
+    }).sort((p, q) => Math.max(...q.map(i => i.bb.h)) - Math.max(...p.map(i => i.bb.h)) || q.length - p.length);
+    const fits = (r, w, h) => r.x + w <= PW + 1e-6 && h <= r.h + 1e-6;
+    const tryFrom = (pg, cl, start) => {
+      const rows = pg.rows.map(r => ({ ...r })); let placed = [], h = pg.h, w = pg.w, cur = start == null ? null : rows[start];
+      cl.forEach((it, idx) => {
+        if (!placed) return;
+        const { w: iw, h: ih } = it.bb;
+        let row = cur && fits(cur, iw, ih) ? cur : null;
+        if (!row) {
+          // a new row is as tall as the tallest piece still to come, so like pieces line up in one row
+          const y = rows.length ? h + G : 0, rh = Math.max(ih, ...cl.slice(idx).map(o => o.bb.h).filter(v => v <= ih * 1.35));
+          if ((rows.length || placed.length) && (y + ih > PH + 1e-6 || iw > PW + 1e-6)) { placed = null; return; }
+          row = { x: 0, y, h: Math.min(rh, PH - y) }; rows.push(row); h = y + row.h;
+        }
+        placed.push({ ...it, x: row.x, row }); row.x += iw + G; w = Math.max(w, row.x - G); cur = row;
+      });
+      return placed && { rows, h, w, placed };
+    };
+    // the whole cluster goes in one go: into a gap at the end of an existing row, or on new rows below
+    const tryPlace = (pg, cl) => {
+      const starts = [...pg.rows.map((r, i) => fits(r, cl[0].bb.w, cl[0].bb.h) ? i : -1).filter(i => i >= 0), null];
+      for (const st of starts) {
+        const r = tryFrom(pg, cl, st);
+        if (r) {
+          const keep = new Map(pg.rows.map((o, i) => [o, r.rows[i]]));
+          for (const it of pg.items) it.row = keep.get(it.row) || it.row;
+          pg.rows = r.rows; pg.h = r.h; pg.w = r.w; pg.items.push(...r.placed); return true;
+        }
+      }
+      return false;
+    };
+    for (const cl of clusters) {
+      if (layout.some(pg => pg.key === key && tryPlace(pg, cl))) continue;
+      const pg = { key, items: [], rows: [], w: 0, h: 0 }; layout.push(pg);
+      if (!tryPlace(pg, cl)) {
+        // a cluster bigger than a page: spill it over as few pages as needed, still in order
+        pg.items.length = 0; pg.rows = []; pg.h = pg.w = 0;
+        let page = pg;
+        for (const it of cl) if (!tryPlace(page, [it])) { page = { key, items: [], rows: [], w: 0, h: 0 }; layout.push(page); tryPlace(page, [it]); }
+      }
     }
   }
   layout.forEach(pg => {
@@ -1660,9 +1808,8 @@ function printTemplates(color) {
     const X = u => pdfNum(ox + u * PT), Y = v => pdfNum(top - (pg.h - v) * PT);
     const path = (pts, close = true) => pts.map((p, i) => `${X(p[0])} ${Y(p[1])} ${i ? 'l' : 'm'}`).join('\n') + (close ? '\nh' : '');
     let c = '';
-    // header: the parts on this page, and the key
-    const names = [...new Set(pg.items.map(i => D.roles[i.roleKey].name))].join('  /  ');
-    c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(names)}) Tj ET\n`;
+    // header: page number and the key; every piece is labelled underneath
+    c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 14} Td (${pdfText(`Page ${pages.length + 1} of ${layout.length}`)}) Tj ET\n`;
     const kx = 792 - M - 170, ky = 612 - M - 14;
     c += `0.12 0.1 0.08 RG 0.5 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
     c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
@@ -1675,7 +1822,19 @@ function printTemplates(color) {
         const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         imgFor[it.roleKey] = 'Im' + images.length; images.push({ name: imgFor[it.roleKey], w: 512, h: 512, bytes });
       }
-      const iy = pg.h - it.row.y - it.bb.h, O = p => [p[0] - it.bb.x0 + it.x, p[1] - it.bb.y0 + iy];
+      const sb = bbox([pd.outline.outer]);
+      const iy = pg.h - it.row.y - it.bb.h + (it.side ? 0 : LBL), ix = it.x + (it.side ? 0 : (it.bb.w - sb.w) / 2);
+      const O = p => [p[0] - sb.x0 + ix, p[1] - sb.y0 + iy];
+      {
+        const label = pieceLabel(pd, it.roleKey), fs = 7, tw = label.length * fs * .5;
+        if (it.side) {   // reads bottom-to-top beside the piece
+          const lx = ox + (ix + sb.w + .32) * PT, ly = top - (pg.h - iy) * PT + (sb.h * PT - tw) / 2;
+          c += `BT /F1 ${fs} Tf 0.35 0.32 0.3 rg 0 1 -1 0 ${pdfNum(lx)} ${pdfNum(ly)} Tm (${pdfText(label)}) Tj ET\n`;
+        } else {
+          const cx = ox + (ix + sb.w / 2) * PT;
+          c += `BT /F1 ${fs} Tf 0.35 0.32 0.3 rg ${pdfNum(cx - tw / 2)} ${Y(iy - LBL + .12)} Td (${pdfText(label)}) Tj ET\n`;
+        }
+      }
       const shape = path(pd.outline.outer.map(O)) + '\n' + pd.outline.holes.map(h => path(h.map(O))).join('\n');
       if (color) {
         if (patterned) {
@@ -1718,9 +1877,28 @@ function resize() {
 }
 addEventListener('resize', () => { resize(); if (!S.busy) { const v = viewFor(S.mode); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist; } });
 let last = performance.now();
+let _progShown = -1;
+function updatePlayer() {
+  const tl = S.tl, on = !!tl && tl.design === D;
+  const pl = document.getElementById('player');
+  if (pl.classList.contains('off') === on) { pl.classList.toggle('off', !on); document.getElementById('playerSep').classList.toggle('off', !on); }
+  if (!on) return;
+  const v = Math.round(tl.t / tl.dur * 1000);
+  if (v !== _progShown) { _progShown = v; const r = document.getElementById('progRange'); r.value = v; r.style.setProperty('--p', v / 10 + '%'); }
+}
+function setPlayIcon() {
+  const tl = S.tl, b = document.getElementById('playBtn'), paused = !tl || !tl.playing;
+  b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); b.title = paused ? 'Play (space)' : 'Pause (space)';
+}
+function togglePlay() {
+  const tl = S.tl; if (!tl) return;
+  if (!tl.playing && tl.t >= tl.dur - 1e-6) seekTimeline(0);   // replay from the start
+  tl.playing = !tl.playing; setPlayIcon();
+}
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
-  stepTweens(dt);
+  if (!S.sim) stepTweens(dt);
+  stepTimeline(dt);
   updatePieces(); updateSheets(); updateHighlight(t);
   applyCamera(t);
   renderer.render(scene, camera);
