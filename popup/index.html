@@ -156,7 +156,7 @@ canvas.pick{cursor:pointer}
 <div class="pop" id="printPop" role="dialog" aria-labelledby="dlTitle" hidden>
   <div class="dl-head"><h3 id="dlTitle">Download PDF</h3><button class="x" id="dlClose" aria-label="Close" title="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
   <div class="dl-opts" role="radiogroup" aria-label="Template style">
-    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print on coloured card stock</small></span></label>
+    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print, then trace or cut onto your card stock</small></span></label>
     <label class="dl-opt"><input type="radio" name="dlkind" value="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span><b>Full colour</b><small>Print on plain white paper</small></span></label>
   </div>
   <dl class="dl-meta"><div><dt>Pages</dt><dd id="dlPages">–</dd></div></dl>
@@ -731,8 +731,9 @@ function leaf(id, role, poly, i, n, layer) {
 }
 
 function snowflakePoly(R, seed) {
-  const r = rng(seed), hw = .075 * R, rh = .24 * R;
-  const br = [[.36 + r() * .06, .21 + r() * .06], [.6 + r() * .06, .14 + r() * .05]], bw = .045 * R;
+  // chunky and simple, so it can be cut with ordinary scissors: wide arms, one pair of branches, no inner holes
+  const r = rng(seed), hw = .11 * R, rh = .3 * R;
+  const br = [[.48 + r() * .06, .25 + r() * .04]], bw = .075 * R;
   const prof = [[hw, Math.sqrt(rh * rh - hw * hw)]];
   const ba = PI * 2 / 9, d = [Math.sin(ba), Math.cos(ba)], nl = [Math.cos(ba), -Math.sin(ba)];   // 40°: branches stay inside their own wedge
   for (const [yb, l] of br) {
@@ -743,7 +744,7 @@ function snowflakePoly(R, seed) {
     prof.push([hw + L * d[0] - bw * nl[0], y + L * d[1] - bw * nl[1]]);
     prof.push([hw, y + bw / Math.sin(ba)]);
   }
-  prof.push([hw, .8 * R], [.12 * R, .87 * R], [0, R]);
+  prof.push([hw, .8 * R], [.16 * R, .87 * R], [0, R]);
   const left = prof.slice(0, -1).map(([x, y]) => [-x, y]).reverse();
   const arm = prof.concat(left);
   const out = [];
@@ -754,9 +755,7 @@ function snowflakePoly(R, seed) {
     const a0 = Math.atan2(arm[arm.length - 1][1], arm[arm.length - 1][0]) + a, a1 = Math.atan2(arm[0][1], arm[0][0]) + a + PI / 3;
     for (let t = 1; t < 4; t++) { const aa = a0 + (a1 - a0) * t / 4; out.push([Math.cos(aa) * rh, Math.sin(aa) * rh]); }
   }
-  const holes = [circle(0, 0, .1 * R, 6).map(([x, y]) => [x, y])];
-  for (let k = 0; k < 6; k++) { const a = PI / 2 + k * PI / 3; holes.push(circle(Math.cos(a) * .17 * R, Math.sin(a) * .17 * R, .035 * R, 8)); }
-  return { outer: ccw(out), holes };
+  return { outer: ccw(out), holes: [] };
 }
 function twigPoly() {
   const c = x => .12 * Math.sin(x * 1.1), w = x => .2 - .042 * x;
@@ -1637,12 +1636,11 @@ function printTemplates(color) {
   const images = [], imgFor = {};
   const pages = [];
   const M = 16, HEAD = 30;
-  // pack pieces onto as few pages as possible. Colour prints mix every paper; outline prints only
-  // share a page between pieces cut from the same colour of card stock.
+  // pack every piece onto as few pages as possible
   const PW = (792 - 2 * M) / PT, PH = (612 - 2 * M - HEAD) / PT, G = .6;
   const groups = {};
   for (const sh of D.sheets) for (const it of sh.items) {
-    const role = D.roles[sh.role], key = color ? 'all' : role.paper.color + '|' + (role.paper.pattern || 'plain');
+    const key = 'all';
     (groups[key] = groups[key] || []).push({ pd: it.pd, roleKey: sh.role, bb: bbox([it.pd.outline.outer]) });
   }
   const layout = [];
@@ -1673,9 +1671,9 @@ function printTemplates(color) {
     const names = [...new Set(pg.items.map(i => D.roles[i.roleKey].name))].join('  /  ');
     c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(names)}) Tj ET\n`;
     const kx = 792 - M - 170, ky = 612 - M - 14;
-    c += `0.12 0.1 0.08 RG 0.8 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.7 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
-    c += `0.55 0.55 0.55 RG 0.7 w 1 J [0.1 2.2] 0 d ${kx + 106} ${ky} m ${kx + 128} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 133} ${ky - 3} Td (glue) Tj ET\n`;
+    c += `0.12 0.1 0.08 RG 0.5 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
+    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
+    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 106} ${ky} m ${kx + 128} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 133} ${ky - 3} Td (glue) Tj ET\n`;
     for (const it of pg.items) {
       const pd = it.pd, role = D.roles[it.roleKey], P = PAPERS[role.paper.color];
       const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
@@ -1699,14 +1697,14 @@ function printTemplates(color) {
       for (const p2 of D.pieces) {
         const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
         const gs = p2.def.guides ? (p2.def.guideAbs ? p2.def.guides : p2.def.guides.map(g => shift(g, m.x, m.y))) : [shift(p2.def.outline.outer, m.x, m.y)];
-        for (const g of gs) c += `${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.6 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
+        for (const g of gs) c += `${color ? '0.35 0.35 0.35' : '0.55 0.55 0.55'} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
       }
       for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
         const A = O([pn.hinge, y0]), B = O([pn.hinge, y1]);
-        c += `0.25 0.22 0.2 RG 0.7 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`;
+        c += `0.25 0.22 0.2 RG 0.5 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`;
       }
-      c += `0.1 0.08 0.07 RG 0.75 w [] 0 d 1 j ${shape}\nS\n`;
-      for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); c += `0.1 0.08 0.07 RG 0.75 w [] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
+      c += `0.1 0.08 0.07 RG 0.5 w [] 0 d 1 j ${shape}\nS\n`;
+      for (const [a, b] of pd.slits || []) { const A = O(a), B = O(b); c += `0.1 0.08 0.07 RG 0.5 w [] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
     }
     pages.push({ content: c });
   });
