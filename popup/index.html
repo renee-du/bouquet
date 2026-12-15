@@ -210,7 +210,7 @@ const PAPERS = {
   silver:    { name: 'Silver glitter', hex: '#b9bcc4', glitter: true },
   ruby:      { name: 'Ruby glitter', hex: '#a11b2b', glitter: true },
 };
-const PATTERNS = ['plain', 'stripe', 'dots', 'gingham', 'trellis'];
+const PATTERNS = ['plain', 'stripe', 'dots', 'gingham'];
 
 /* ---------------- procedural paper surface ---------------- */
 function makeCanvas(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -319,17 +319,6 @@ function drawPattern(ctx, N, pattern, ink, s) {
     const k = 10, per = N / k;
     ctx.globalAlpha = .42;
     for (let i = 0; i < k; i++) { ctx.fillRect(i * per, 0, per / 2, N); ctx.fillRect(0, i * per, N, per / 2); }
-  } else if (pattern === 'trellis') {
-    const k = 6, per = N / k; ctx.lineWidth = .1 * s; ctx.globalAlpha = .9;
-    for (let i = -k; i <= 2 * k; i++) {
-      ctx.beginPath(); ctx.moveTo(i * per, 0); ctx.lineTo(i * per - N, N); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(i * per, 0); ctx.lineTo(i * per + N, N); ctx.stroke();
-    }
-    for (let j = 0; j < 2 * k; j++) for (let i = 0; i <= k; i++) {
-      const x = i * per + (j % 2) * per / 2, y = j * per / 2;
-      ctx.beginPath(); ctx.arc(x, y, .14 * s, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(x, y + per / 2 * 0, .07 * s, 0, TAU); ctx.fill();
-    }
   }
   ctx.restore();
 }
@@ -790,7 +779,7 @@ const DESIGNS = {
       lining: { name: 'Inside sheet', paper: { color: 'cream' } },
       box1: { name: 'Bottom gift', paper: { color: 'cream', pattern: 'stripe', ink: '#9b2232' }, patterned: true },
       box2: { name: 'Middle gift', paper: { color: 'cranberry', pattern: 'dots' }, patterned: true },
-      box3: { name: 'Top gift', paper: { color: 'pine', pattern: 'trellis' }, patterned: true },
+      box3: { name: 'Top gift', paper: { color: 'pine', pattern: 'gingham' }, patterned: true },
       ribbon: { name: 'Ribbon & bow', paper: { color: 'gold' } },
       stars: { name: 'Stars', paper: { color: 'gold' } },
     };
