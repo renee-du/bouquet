@@ -54,7 +54,7 @@ canvas.pick{cursor:pointer}
 .grips rect{fill:#fff;stroke:#1f7aff;stroke-width:1;shape-rendering:crispEdges}
 .papers h2{margin:0 0 12px;padding-right:28px;font:500 13.5px/1.3 var(--ui)}
 @keyframes optsIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.sw{display:flex;flex-wrap:wrap;gap:6px}
+.sw{display:grid;gap:8px 10px;justify-content:start}
 .sw button{width:22px;height:22px;border-radius:50%;border:0;padding:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.12);transition:transform .15s}
 .sw button:hover{transform:scale(1.12)}
 .sw button.on::after{content:"";position:absolute;inset:-4px;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink)}
@@ -76,12 +76,28 @@ canvas.pick{cursor:pointer}
 .openctl svg{width:19px;height:19px;flex:none;color:var(--ink);opacity:.75}
 .sep{width:1px;height:24px;background:var(--line)}
 
-.pop{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);background:#fffdf9;border:1px solid var(--line);border-radius:16px;padding:8px;
-  box-shadow:0 20px 50px -20px rgba(60,35,20,.5);display:flex;flex-direction:column;gap:2px;min-width:250px}
-.pop button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:10px;cursor:pointer;font-size:13px;display:flex;align-items:center;gap:12px}
-.pop button svg{width:34px;height:34px;flex:none}
-.pop button small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
-.pop button:hover{background:#f5efe7}
+.pop{position:fixed;left:50%;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 66px);transform:translateX(-50%);width:min(340px,calc(100% - 24px));background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:16px;
+  box-shadow:0 1px 2px rgba(0,0,0,.06),0 16px 40px -12px rgba(40,25,15,.35);display:flex;flex-direction:column;gap:14px;animation:popIn .18s ease}
+@keyframes popIn{from{opacity:0;transform:translateX(-50%) translateY(6px)}to{opacity:1;transform:translateX(-50%)}}
+.dl-head{display:flex;align-items:center;justify-content:space-between}
+.dl-head h3{margin:0;font-size:15px;font-weight:600}
+.dl-head .x{width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.dl-head .x:hover{background:rgba(0,0,0,.06);color:var(--ink)}
+.dl-opts{display:flex;flex-direction:column;gap:8px}
+.dl-opt{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid rgba(0,0,0,.12);border-radius:10px;cursor:pointer;font-size:13px;transition:border-color .15s,background .15s}
+.dl-opt:hover{border-color:rgba(0,0,0,.25)}
+.dl-opt:has(input:checked){border-color:#1f7aff;background:rgba(31,122,255,.05);box-shadow:0 0 0 1px #1f7aff}
+.dl-opt input{margin:0;accent-color:#1f7aff;flex:none}
+.dl-opt svg{width:30px;height:30px;flex:none}
+.dl-opt b{display:block;font-weight:500}
+.dl-opt small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.dl-meta{margin:0;display:flex;flex-direction:column;gap:6px;font-size:12px;padding:10px 0 0;border-top:1px solid rgba(0,0,0,.08)}
+.dl-meta div{display:flex;justify-content:space-between}
+.dl-meta dt{color:var(--muted)}
+.dl-meta dd{margin:0}
+.dl-go{height:40px;border:0;border-radius:9px;background:#1f7aff;color:#fff;font-size:13.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
+.dl-go:hover{background:#1468e0}
+.dl-go:focus-visible,.dl-opt:has(input:focus-visible){outline:2px solid #1f7aff;outline-offset:2px}
 
 .veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
 .veil.gone{opacity:0}
@@ -134,9 +150,14 @@ canvas.pick{cursor:pointer}
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V3h10v5M5 14H3V8h14v6h-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
     Print</button>
 </div>
-<div class="pop" id="printPop" hidden>
-  <button data-print="outline"><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Outlines only<small>PDF to print on coloured card stock</small></span></button>
-  <button data-print="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span>With colours &amp; patterns<small>PDF to print on plain white paper</small></span></button>
+<div class="pop" id="printPop" role="dialog" aria-labelledby="dlTitle" hidden>
+  <div class="dl-head"><h3 id="dlTitle">Download PDF</h3><button class="x" id="dlClose" aria-label="Close" title="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+  <div class="dl-opts" role="radiogroup" aria-label="Template style">
+    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print on coloured card stock</small></span></label>
+    <label class="dl-opt"><input type="radio" name="dlkind" value="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span><b>Full colour</b><small>Print on plain white paper</small></span></label>
+  </div>
+  <dl class="dl-meta"><div><dt>Paper size</dt><dd>US Letter, landscape</dd></div><div><dt>Pages</dt><dd id="dlPages">–</dd></div><div><dt>Scale</dt><dd>100% (actual size)</dd></div></dl>
+  <button class="dl-go" id="dlGo"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download</button>
 </div>
 <svg class="grips" id="grips" aria-hidden="true"></svg>
 <div class="veil" id="veil"></div>
@@ -176,7 +197,7 @@ const PAPERS = {
   kraft:     { name: 'Kraft', hex: '#b78a58' },
   cocoa:     { name: 'Cocoa', hex: '#6a4630' },
   forest:    { name: 'Forest', hex: '#2c5a3b' },
-  pine:      { name: 'Pine', hex: '#4a8457' },
+  pine:      { name: 'Pine', hex: '#3f8f52' },
   sage:      { name: 'Sage', hex: '#a9c09f' },
   sky:       { name: 'Sky', hex: '#7fb2dc' },
   winter:    { name: 'Winter blue', hex: '#2b5fae' },
@@ -1490,6 +1511,7 @@ function renderRoles() {
     b.onclick = () => { role.paper.color = id; role.paper.ink = null; refreshRole(key); };
     sw.appendChild(b);
   }
+  sw.style.gridTemplateColumns = `repeat(${Math.ceil(sw.children.length / 3)}, 22px)`;   // three even rows
   opts.appendChild(sw); box.appendChild(opts);
 }
 function refreshRole(key) {
@@ -1525,9 +1547,11 @@ $('openRange').oninput = e => {
   if (S.busy || S.mode !== 'assembled') return;
   const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
 };
-$('printBtn').onclick = e => { e.stopPropagation(); $('printPop').hidden = !$('printPop').hidden; };
+$('printBtn').onclick = e => { e.stopPropagation(); $('dlPages').textContent = D.sheets.length + (D.sheets.length === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
-for (const b of document.querySelectorAll('#printPop button')) b.onclick = () => { $('printPop').hidden = true; printTemplates(b.dataset.print === 'color'); };
+$('dlClose').onclick = () => { $('printPop').hidden = true; };
+$('dlGo').onclick = () => { $('printPop').hidden = true; printTemplates(document.querySelector('input[name=dlkind]:checked').value === 'color'); };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('printPop').hidden = true; });
 $('papersClose').onclick = () => selectRole(null);
 (() => {
   // drag the paper panel anywhere on screen
