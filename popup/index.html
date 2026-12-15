@@ -1603,7 +1603,6 @@ function printTemplates(color) {
     let c = '';
     // header & key
     c += `BT /F1 11 Tf 0.15 0.12 0.1 rg ${M + 4} ${612 - M - 12} Td (${pdfText(role.name)}) Tj ET\n`;
-    c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 24} Td (${pdfText(P.name + (role.paper.pattern && role.paper.pattern !== 'plain' ? ' - ' + role.paper.pattern : '') + (color ? '' : '  -  print on this colour of card stock'))}) Tj ET\n`;
     const kx = 792 - M - 250, ky = 612 - M - 14;
     c += `0.12 0.1 0.08 RG 0.8 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
     c += `0.25 0.22 0.2 RG 0.7 w [3.5 2] 0 d ${kx + 60} ${ky} m ${kx + 82} ${ky} l S BT /F1 8.5 Tf ${kx + 87} ${ky - 3} Td (fold) Tj ET\n`;
