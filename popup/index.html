@@ -203,6 +203,7 @@ const PAPERS = {
   pine:      { name: 'Pine', hex: '#3f8f52' },
   sage:      { name: 'Sage', hex: '#a9c09f' },
   sky:       { name: 'Sky', hex: '#7fb2dc' },
+  lavender:  { name: 'Lavender', hex: '#b4a5d8' },
   winter:    { name: 'Winter blue', hex: '#2b5fae' },
   midnight:  { name: 'Midnight', hex: '#1f2c4f' },
   ink:       { name: 'Black', hex: '#1f1d21' },
@@ -1482,7 +1483,7 @@ async function switchDesign(name) {
    UI
    ===================================================================== */
 const $ = id => document.getElementById(id);
-const PALETTE = ['cranberry', 'scarlet', 'blush', 'tangerine', 'gold', 'cream', 'snow', 'kraft', 'cocoa', 'forest', 'pine', 'sage', 'sky', 'winter', 'midnight', 'ink', 'silver'];
+const PALETTE = ['cranberry', 'scarlet', 'blush', 'tangerine', 'gold', 'cream', 'snow', 'kraft', 'cocoa', 'forest', 'pine', 'sage', 'sky', 'lavender', 'winter', 'midnight', 'ink', 'silver'];
 function swatchBg(id) {
   const P = PAPERS[id];
   if (P.glitter) return `radial-gradient(circle at 35% 30%, ${mixHex(P.hex, '#ffffff', .6)}, ${P.hex} 45%, ${mixHex(P.hex, '#000000', .35)})`;
