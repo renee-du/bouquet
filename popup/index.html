@@ -46,10 +46,6 @@ button{font:inherit;color:inherit}
 .papers .x:hover{background:rgba(0,0,0,.06);color:var(--ink)}
 .papers .opts{display:block;padding-top:4px}
 canvas.pick{cursor:pointer}
-#toggleBtn{width:150px;justify-content:center}
-#toggleBtn .ico-co{display:none}
-#toggleBtn.co .ico-co{display:block}
-#toggleBtn.co .ico-de{display:none}
 .grips{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 .grips rect{fill:#fff;stroke:#1f7aff;stroke-width:1;shape-rendering:crispEdges}
 .papers h2{margin:0 0 12px;padding-right:28px;font:500 13.5px/1.3 var(--ui)}
@@ -80,6 +76,7 @@ canvas.pick{cursor:pointer}
 .openctl.dim{opacity:.45}
 .player{display:flex;align-items:center;gap:10px;padding:0 6px 0 2px;max-width:420px;overflow:hidden;white-space:nowrap;transition:max-width .45s cubic-bezier(.2,.8,.2,1),opacity .3s,margin .45s cubic-bezier(.2,.8,.2,1),padding .45s}
 .player.off{max-width:0;opacity:0;padding:0;margin-right:-8px;pointer-events:none}
+.player.wait{opacity:.4;pointer-events:none}   /* always in the toolbar; just rests, full and faint, while a card is still arriving */
 .pbtn{width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.06);display:grid;place-items:center;cursor:pointer;flex:none;color:var(--ink)}
 .pbtn:hover{background:rgba(0,0,0,.1)}
 .pbtn svg{width:16px;height:16px}
@@ -159,15 +156,11 @@ canvas.pick{cursor:pointer}
     <input type="range" id="openRange" min="0" max="100" value="100" aria-label="How far the card is open">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6 2.8 4v11.4l7.2 2.6zM10 6.6 17.2 4v11.4L10 18z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 12.2h3.2v3.6H8.4z" fill="currentColor"/></svg></label>
   <div class="sep" id="openSep"></div>
-  <div class="player off" id="player">
-    <button class="pbtn" id="playBtn" aria-label="Pause" title="Pause (space)"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L7.4 4.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
-    <input type="range" class="prog" id="progRange" min="0" max="1000" value="0" step="1" aria-label="Animation progress: drag to scrub">
+  <div class="player wait" id="player">
+    <button class="pbtn paused" id="playBtn" aria-label="Play" title="Play (space)"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L7.4 4.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
+    <input type="range" class="prog" id="progRange" min="0" max="1000" value="1000" step="1" style="--p:100%" disabled aria-label="Animation progress: drag to scrub">
   </div>
-  <div class="sep off" id="playerSep"></div>
-  <button class="btn primary" id="toggleBtn">
-    <svg class="ico-de" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="m4.8 4.4 3.3 1.1-1.1 3.3-3.3-1.1z"/><path d="m12.4 3.6 3.4-.6.6 3.4-3.4.6z"/><path d="M8.4 9.6 7.6 10.4M11.8 9.4l.8.8" stroke-width="1.1" opacity=".7"/></svg>
-    <svg class="ico-co" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11.2 3 13.6v4l7-2.4 7 2.4v-4z"/><path d="M10 11.2v4"/><path d="M6.6 7.2h6.8v4.6H6.6z" fill="currentColor" fill-opacity=".18"/><path d="M10 7.2v4.6"/><path d="M15.6 2.6v2.6M14.3 3.9h2.6" stroke-width="1.2"/></svg>
-    <span id="toggleLbl">Deconstruct</span></button>
+  <div class="sep" id="playerSep"></div>
   <button class="btn" id="printBtn">
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8V3h10v5M5 14H3V8h14v6h-2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5 12h10v5H5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
     Print</button>
@@ -947,9 +940,10 @@ const DESIGNS = {
     const roles = {
       card: { name: 'Card', paper: { color: 'cranberry' } },
       lining: { name: 'Inside sheet', paper: { color: 'snow' } },
-      tree: { name: 'Tree', paper: { color: 'pine' } },
+      tree: { name: 'Tree', paper: { color: 'forest' } },
       trunk: { name: 'Trunk', paper: { color: 'kraft' } },
       star: { name: 'Star', paper: { color: 'gold' } },
+      stand: { name: 'Star stand', paper: { color: 'snow' } },   // matches the inside sheet, so it disappears behind the star
     };
     const liner = plainLiner('lining', .7);
     liner.art = drawStringLights;
@@ -961,7 +955,7 @@ const DESIGNS = {
     tiers.forEach(([s, h, yTop], i) => pieces.push(tier('tier' + i, 'tree', s, 1.0 - i * .05, h, .55 - i * .04, yTop)));
     // the star is narrower than the stand's faces, so its points never reach the stand's tabs or the inside sheet,
     // and it sits high enough to clear the top tier as the card closes
-    pieces.push(prism('starmount', 'tree', 1.2, .6, 1.2, { host: 'liner', panel: 0, x: 0, y: 13.2, layer: 1, crease: ['liner', 1] }));
+    pieces.push(prism('starmount', 'stand', 1.2, .6, 1.2, { host: 'liner', panel: 0, x: 0, y: 13.2, layer: 1, crease: ['liner', 1] }));
     { const sp = star(0, 0, 1.05, .45); pieces.push(vfold('star', 'star', sp, { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { guides: [clipY(sp, 1.2 - .85 - .05)] })); }   // glue only the part on the stand
     return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
       'Card stock for the card, inside sheet and trunk. Thin solid-colour paper (80-100 gsm) for the tiers, stand and star: both sides of the tiers show, and the card still closes flat.',
@@ -1639,6 +1633,19 @@ async function runTimeline(anim) {
   tl.guide = anim === assembleAnim;   // only the build is a step-by-step guide worth pausing and scrubbing
   S.tl = tl; seekTimeline(0); S.busy = true; setUI(); setPlayIcon();
 }
+// The build timeline, from flat sheets of paper to the finished card. It's recorded once per design
+// (taking the card apart off-screen first, then building it back) and shown parked at its end, so the
+// card looks finished and the progress bar is ready to drag back through the steps or play from the start.
+async function buildTimeline() {
+  if (D._tl) { S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur); setPlayIcon(); return; }
+  const v = { t: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+  await recordTimeline(takeApartAnim);
+  const tl = await recordTimeline(assembleAnim);
+  tl.guide = true; tl.playing = false; D._tl = S.tl = tl;
+  seekTimeline(tl.dur);
+  cam.target.copy(v.t); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;   // stay exactly where the view was
+  S.mode = 'assembled'; S.apart = false; S.busy = false; setPlayIcon(); setUI();
+}
 const takeApart = () => runTimeline(takeApartAnim);
 const assemble = () => runTimeline(assembleAnim);
 async function openCard(target, dur) {
@@ -1706,6 +1713,7 @@ async function switchDesign(name) {
   enterAssembled(D, true); renderRoles();
   D.root.position.x = 70; D.root.visible = true;
   await Promise.all([tween(.8, k => { D.root.position.x = 70 * (1 - k); }, easeOut), moveCamera(viewFor('assembled'), 1.0), wait(.3).then(() => openCard(D.display.theta, 1.7))]);
+  await buildTimeline();
   S.busy = false; setUI();
 }
 
@@ -1773,20 +1781,19 @@ function refreshRole(key) {
 }
 function setUI() {
   const busy = S.busy;
-  $('toggleBtn').disabled = busy; $('printBtn').disabled = busy;
+  $('printBtn').disabled = busy;
   if (!busy && S.pending) { const n = S.pending; S.pending = null; speed = 1; if (D && n !== D.name) { setTimeout(() => switchDesign(n)); } }
   const shown = S.pending || (D && D.name);
   for (const b of document.querySelectorAll('#styles button')) { const on = b.dataset.style === shown; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
-  $('toggleLbl').textContent = S.mode === 'exploded' ? 'Construct' : 'Deconstruct';
-  $('toggleBtn').classList.toggle('co', S.mode === 'exploded');
   // the open slider folds smoothly away while the card is in pieces, and just greys out during animations
   const showOpen = S.mode === 'assembled' && !S.apart;
   $('openCtl').classList.toggle('off', !showOpen); $('openSep').classList.toggle('off', !showOpen);
   $('openRange').disabled = busy || !showOpen; $('openCtl').classList.toggle('dim', busy);
 }
-$('toggleBtn').onclick = () => { if (S.busy) return; hideHint(); S.mode === 'assembled' ? takeApart() : assemble(); };
 for (const b of document.querySelectorAll('#styles button')) b.onclick = () => {
   // mid-animation: jump the toggle right away, hurry the current animation, then switch
+  const tl = S.tl;
+  if (tl && tl.design === D && tl.t < tl.dur) { tl.playing = false; seekTimeline(tl.dur); S.busy = false; setPlayIcon(); setUI(); }
   if (S.busy) { S.pending = b.dataset.style === D.name ? null : b.dataset.style; speed = S.pending ? 7 : 1; if (S.pending && S.tl) { S.tl.playing = true; setPlayIcon(); } setUI(); return; }
   switchDesign(b.dataset.style);
 };
@@ -2059,9 +2066,8 @@ let _progShown = -1;
 function updatePlayer() {
   const tl = S.tl, on = !!tl && tl.design === D && tl.guide;
   const pl = document.getElementById('player');
-  if (pl.classList.contains('off') === on) { pl.classList.toggle('off', !on); document.getElementById('playerSep').classList.toggle('off', !on); }
-  if (!on) return;
-  const v = Math.round(tl.t / tl.dur * 1000);
+  if (pl.classList.contains('wait') === on) { pl.classList.toggle('wait', !on); document.getElementById('progRange').disabled = !on; }
+  const v = on ? Math.round(tl.t / tl.dur * 1000) : 1000;
   if (v !== _progShown) { _progShown = v; const r = document.getElementById('progRange'); r.value = v; r.style.setProperty('--p', v / 10 + '%'); }
 }
 function setPlayIcon() {
@@ -2093,6 +2099,7 @@ requestAnimationFrame(frame);
   await wait(.3);
   $('veil').classList.add('gone');
   await Promise.all([moveCamera(viewFor('assembled'), 2.6), wait(.5).then(() => openCard(D.display.theta, 2.2))]);
+  await buildTimeline();
   S.busy = false; setUI();
   window.__ready = true;
   prewarm(Object.keys(DESIGNS).filter(n => n !== D.name));
