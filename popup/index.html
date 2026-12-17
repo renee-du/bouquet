@@ -124,6 +124,8 @@ canvas.pick{cursor:pointer}
 .dl-go:focus-visible,.dl-opt:has(input:focus-visible){outline:2px solid #1f7aff;outline-offset:2px}
 
 .veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
+/* reduced motion: camera moves become a soft fade through the background colour */
+.dip{position:fixed;inset:0;background:#e9e1d6;opacity:0;pointer-events:none}
 .veil.gone{opacity:0}
 
 @media (max-width:860px){
@@ -144,6 +146,7 @@ canvas.pick{cursor:pointer}
 </head>
 <body>
 <canvas id="gl" aria-label="A 3D pop-up card. Drag to look around it."></canvas>
+<div class="dip" id="dip" aria-hidden="true"></div>
 
 <nav class="styles" id="styles" aria-label="Card design">
   <button data-style="presents" class="on" aria-pressed="true" aria-label="Present pile" title="Present pile">
@@ -1415,7 +1418,7 @@ function updatePieces() {
         _mm.decompose(_v1, _q1, _s1);
         pd._layout.decompose(_v2, _q2, _s1);
         if (p.pre > 0) _v2.y += easeSoft(Math.min(1, p.pre * 2.5)) * 2.6;
-        const lift = p.flyLift != null ? p.flyLift : 7;
+        const lift = (p.flyLift != null ? p.flyLift : 7) * (reduceMotion ? .25 : 1);   // reduced motion: low, short hops
         _v1.lerp(_v2, k); _v1.y += Math.sin(PI * k) * lift;
         _q1.slerp(_q2, k);
         p.group.matrix.compose(_v1, _q1, _s1.set(1, 1, 1));
@@ -1509,7 +1512,7 @@ function applyCamera(t) {
   // gentle idle sway: eases in a few seconds after the card settles (or after the last drag), never switched on abruptly
   const still = S.mode === 'assembled' && !S.busy, sdt = Math.min(.05, Math.max(0, (t - swayT) / 1000)); swayT = t;
   if (!still) swayFrom = t;
-  const want = still && t - Math.max(lastInteract, swayFrom) > 2500 ? 1 : 0;
+  const want = !reduceMotion && still && t - Math.max(lastInteract, swayFrom) > 2500 ? 1 : 0;
   swayW += (want - swayW) * (1 - Math.exp(-sdt / 1.4));
   const yaw = cam.yaw + userYaw + Math.sin(t * .00023) * .06 * swayW;
   const pitch = clamp(cam.pitch + userPitch, .08, 1.48), dist = cam.dist * userZoom;
@@ -1521,6 +1524,14 @@ function applyCamera(t) {
 function moveCamera(to, dur) {
   const from = { target: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
   const uy = userYaw, up = userPitch, uz = userZoom;
+  if (reduceMotion) {
+    // no swooping: fade out, cut to the new view, fade back in (same length as the move it replaces)
+    let cut = false;
+    return tween(Math.min(dur, 1.1), k => {
+      S.dip = k < .5 ? smooth(.1, .5, k) : 1 - smooth(.5, .9, k);
+      if (k >= .5 && !cut) { cut = true; cam.target.copy(to.target); cam.yaw = to.yaw; cam.pitch = to.pitch; cam.dist = to.dist; userYaw = userPitch = 0; userZoom = 1; }
+    }, t => t);
+  }
   return tween(dur, k => {
     cam.target.lerpVectors(from.target, to.target, k);
     cam.yaw = lerp(from.yaw, to.yaw, k); cam.pitch = lerp(from.pitch, to.pitch, k); cam.dist = lerp(from.dist, to.dist, k);
@@ -1562,7 +1573,7 @@ function moveCamera(to, dur) {
    ===================================================================== */
 const tweens = new Set();
 let speed = 1;
-function tween(dur, fn, ease = easeIO) { return new Promise(res => { const tw = { t: 0, dur: dur * (reduceMotion ? .35 : 1), fn, ease, res }; tweens.add(tw); }); }
+function tween(dur, fn, ease = easeIO) { return new Promise(res => { const tw = { t: 0, dur, fn, ease, res }; tweens.add(tw); }); }
 const wait = d => tween(d, () => { });
 // jump every running animation to its end, including the ones they chain on afterwards
 async function finishTweens() {
@@ -1631,21 +1642,20 @@ async function assembleAnim() {
   // the glued stack takes a half-open shape: fanned from flat on the left up to standing at the spine (a 90° fan)
   const HALF = (PI - PI / 2) / (PI - .02);
   for (const p of stack) { p.clz = HALF; p.hold = hov(p); }
-  let landed = 0;
   const glueDown = async () => {
-    await wait(.25);
-    await tween(.9, k => { for (const p of stack) p.hold = hov(p) * (1 - k); }, easeIO);
-    // placed on the card: pressed flat, then opened out with the card like every other piece
-    await tween(.45, k => { for (const p of stack) p.clz = lerp(HALF, 1, k); }, easeIO);
-    await wait(.12);
-    await tween(1.0, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
+    // one smooth move: the stack glides down onto the card, pressing fully flat (closed) as it lands, then opens out
+    await tween(.6, k => { for (const p of stack) { p.hold = hov(p) * (1 - k); p.clz = lerp(HALF, 1, smooth(.35, 1, k)); } }, easeIO);
+    await tween(.65, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
   };
   await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
     if (i === trigger) closeIn();
     p.flyLift = stack.includes(p) ? 3 + Math.random() * 1.5 : 6 + Math.random() * 4;
-    await tween(p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : 1.2, k => { p.e = 1 - k; }, easeIO);
-    if (stack.includes(p) && ++landed === stack.length) await glueDown();
+    // the last body leaf is still settling onto the stack as the stack starts down, so no time is lost waiting
+    let down = null;
+    const lastLeaf = stack.length && p === stack[stack.length - 1];
+    await tween(p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : 1.2, k => { p.e = 1 - k; if (lastLeaf && k > .72 && !down) down = glueDown(); }, easeIO);
+    if (down) await down;
   }))]);
   for (const p of stack) { p.clz = 0; p.hold = 0; }
   for (const p of ps) p.pre = 0;
@@ -1669,7 +1679,7 @@ async function assembleAnim() {
 const TL_DT = 1 / 60;
 function captureState() {
   return {
-    s: [S.theta, S.stand, S.sym, S.baseDash],
+    s: [S.theta, S.stand, S.sym, S.baseDash, S.dip || 0],
     p: D.pieces.map(p => [p.e, p.pre || 0, p.flyLift == null ? 7 : p.flyLift, p.clz || 0, p.hold || 0]),
     h: D.sheets.map(sh => [sh.cut, sh.away]),
     c: [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist],
@@ -1677,7 +1687,7 @@ function captureState() {
 }
 function applyState(a, b, k) {
   const L = (x, y) => x + (y - x) * k;
-  [S.theta, S.stand, S.sym, S.baseDash] = a.s.map((v, i) => L(v, b.s[i]));
+  [S.theta, S.stand, S.sym, S.baseDash, S.dip] = a.s.map((v, i) => L(v, b.s[i] == null ? v : b.s[i]));
   D.pieces.forEach((p, i) => { p.e = L(a.p[i][0], b.p[i][0]); p.pre = L(a.p[i][1], b.p[i][1]); p.flyLift = b.p[i][2]; p.clz = L(a.p[i][3], b.p[i][3]); p.hold = L(a.p[i][4], b.p[i][4]); });
   D.sheets.forEach((sh, i) => { sh.cut = L(a.h[i][0], b.h[i][0]); sh.away = L(a.h[i][1], b.h[i][1]); });
   const c = a.c.map((v, i) => L(v, b.c[i]));
@@ -1826,6 +1836,17 @@ async function switchDesign(name) {
   for (const p of D.pieces) p.pre = 0;
   enterAssembled(D, true); renderRoles(); setUI();
   S.tl = D._tl; S.tl.playing = false; S.tl.t = S.tl.dur; S.tl.engaged = false; S.arriving = true; setPlayIcon();   // the bar is live as soon as the new card arrives
+  if (reduceMotion) {
+    // no sliding: fade through the background, swap cards, fade back and open
+    await tween(.3, k => { S.dip = k; }, t => t);
+    old.root.visible = false; old.root.position.x = 0; D.root.position.x = 0; D.root.visible = true;
+    const v = viewFor('assembled'); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;
+    await tween(.35, k => { S.dip = 1 - k; }, t => t);
+    await openCard(D.display.theta, 1.5);
+    S.arriving = false;
+    await buildTimeline();
+    return;
+  }
   D.root.position.x = 72; D.root.visible = true;
   // the two cards pass each other: the old one leaves as the new one comes in, so one is always on screen
   await Promise.all([
@@ -2283,6 +2304,7 @@ async function togglePlay() {
   tl.playing = !tl.playing; setPlayIcon();
   if (tl.playing && openRole) selectRole(null);   // play / replay puts the paper panel away
 }
+const dipEl = document.getElementById('dip');
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
   if (!S.sim) stepTweens(dt);
@@ -2290,6 +2312,7 @@ function frame(t) {
   if (relayoutPending && D && quiet()) { relayoutPending = false; relayoutCurrent(); }
   updatePieces(); updateSheets(); updateHighlight(t);
   applyCamera(t);
+  if (reduceMotion) { const o = (S.dip || 0).toFixed(3); if (dipEl._o !== o) { dipEl._o = o; dipEl.style.opacity = o; } }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -2297,7 +2320,7 @@ resize();
 D = getDesign('presents'); D.root.visible = true;
 enterAssembled(D, true);
 renderRoles(); setUI();
-{ const v = viewFor('assembled'); cam.target.copy(v.target); cam.yaw = v.yaw + .25; cam.pitch = v.pitch + .1; cam.dist = v.dist * 1.15; }
+{ const v = viewFor('assembled'), m = reduceMotion ? 0 : 1; cam.target.copy(v.target); cam.yaw = v.yaw + .25 * m; cam.pitch = v.pitch + .1 * m; cam.dist = v.dist * (1 + .15 * m); }
 requestAnimationFrame(frame);
 (async () => {
   S.busy = true; setUI();
@@ -2305,7 +2328,7 @@ requestAnimationFrame(frame);
   S.tl = D._tl; S.tl.playing = false; S.tl.t = S.tl.dur; S.tl.engaged = false; S.arriving = true; setPlayIcon(); setUI();
   await wait(.1);
   $('veil').classList.add('gone');
-  await Promise.all([moveCamera(viewFor('assembled'), 1.7), wait(.25).then(() => openCard(D.display.theta, 1.5))]);
+  await Promise.all([reduceMotion ? wait(0) : moveCamera(viewFor('assembled'), 1.7), wait(.25).then(() => openCard(D.display.theta, 1.5))]);
   S.arriving = false;
   await buildTimeline();
   S.busy = false; setUI();
