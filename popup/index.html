@@ -1516,10 +1516,10 @@ function viewFor(mode) {
   }
   const mobile = innerWidth < 860, aspect = innerWidth / innerHeight;
   // wide screens start a little closer; on tall (phone) screens the card's width already fills the view
-  const f = aspect < 1 ? .72 / Math.max(aspect, .45) * 1.13 : 1;
+  const f = aspect < 1 ? .72 / Math.max(aspect, .45) * 1.255 : 1;
   // centred on the spine, square to the screen, so the card lines up with the style toggle and the toolbar
-  if (D.display.stand) return { target: new THREE.Vector3(0, 7.2, -1.2), yaw: 0, pitch: .36, dist: 55 * f };
-  return { target: new THREE.Vector3(0, 1, .8), yaw: 0, pitch: .98, dist: 58 * f };
+  if (D.display.stand) return { target: new THREE.Vector3(0, 7.2, -1.2), yaw: 0, pitch: .36, dist: 49.5 * f };
+  return { target: new THREE.Vector3(0, 1, .8), yaw: 0, pitch: .98, dist: 52.2 * f };
 }
 function applyCamera(t) {
   // gentle idle sway: eases in a few seconds after the card settles (or after the last drag), never switched on abruptly
