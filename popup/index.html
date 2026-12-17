@@ -121,7 +121,7 @@ canvas.pick{cursor:pointer}
   .styles button span{display:none}
   .styles button{padding:6px}
   .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:max(12px,env(safe-area-inset-top));left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
-  .papers{right:auto;width:max-content;max-width:calc(100% - 20px)}
+  .papers{left:auto;right:max(10px,env(safe-area-inset-right));width:max-content;max-width:calc(100% - 20px)}
   .papers h2{font-size:13.5px}
   .papers.shut{transform:translateY(-12px)}
   #openCtl,#openSep{display:none!important}
@@ -1654,7 +1654,12 @@ async function recordTimelines() {
 async function buildTimeline() {
   await recordTimelines();
   // if the bar was already used while the card was arriving, leave it where it was put
-  if (!(S.tl === D._tl && S.tl.engaged)) { S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur); }
+  if (!(S.tl === D._tl && S.tl.engaged)) {
+    // park the paper at the end of the build, but leave the camera exactly where the arrival put it (no snap)
+    const v = { t: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+    S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur);
+    cam.target.copy(v.t); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;
+  }
   S.mode = 'assembled'; S.apart = false; S.busy = false; setPlayIcon(); setUI();
 }
 const takeApart = () => runTimeline(takeApartAnim);
@@ -1711,7 +1716,8 @@ function prewarm(names) {
 }
 async function switchDesign(name) {
   if (S.busy || (D && D.name === name)) return;
-  S.busy = true; S.tl = null; S.rw = null; setUI();   // drop the old card's timeline first, so it can't mark the switch finished early
+  S.busy = true; S.tl = null; S.rw = null; setUI();
+  openRole = null; renderRoles();   // the paper panel closes with the old card; it reopens when a piece of the new one is picked   // drop the old card's timeline first, so it can't mark the switch finished early
   const old = D;
   if (S.mode === 'assembled') {
     const th0 = S.theta;
@@ -1758,8 +1764,12 @@ function selectRole(key) {
 function renderRoles() {
   const box = $('roles'); box.innerHTML = '';
   if (openRole && !D.roles[openRole]) openRole = null;
-  $('papers').classList.toggle('shut', !openRole);
-  if (!openRole) return;
+  const pp = $('papers'); pp.classList.toggle('shut', !openRole);
+  if (!openRole) {
+    // once it has faded out, put a dragged panel back in its default spot on the right
+    clearTimeout(pp._home); pp._home = setTimeout(() => { if (pp.classList.contains('shut')) { pp.classList.remove('moved'); pp.style.left = pp.style.top = pp.style.right = pp.style.bottom = ''; } }, 320);
+    return;
+  }
   const key = openRole, role = D.roles[key];
   $('papersHead').textContent = role.name;
   const opts = document.createElement('div'); opts.className = 'opts';
@@ -2125,7 +2135,7 @@ requestAnimationFrame(frame);
   window.__ready = true;
   prewarm(Object.keys(DESIGNS).filter(n => n !== D.name));
 })();
-window.__S = S; window.__dbg = { getDesign,  get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = z; } };
+window.__S = S; window.__dbg = { getDesign, camState: () => [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist, S.theta].map(v => +v.toFixed(3)), get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = z; } };
 </script>
 </body>
 </html>
