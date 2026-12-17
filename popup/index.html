@@ -1468,6 +1468,8 @@ function applyCamera(t) {
   const pitch = clamp(cam.pitch + userPitch, .08, 1.48), dist = cam.dist * userZoom;
   camera.position.set(cam.target.x + Math.sin(yaw) * Math.cos(pitch) * dist, cam.target.y + Math.sin(pitch) * dist, cam.target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
   camera.lookAt(cam.target);
+  // the haze only ever fades the far floor: it starts beyond the card however far back the camera is (phones pull back a lot)
+  scene.fog.near = Math.max(190, dist + 110); scene.fog.far = scene.fog.near + 230;
 }
 function moveCamera(to, dur) {
   const from = { target: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
