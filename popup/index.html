@@ -1484,6 +1484,7 @@ function updateSheets() {
    Camera: gentle orbit around a target
    ===================================================================== */
 const cam = { target: new THREE.Vector3(0, 7, 0), yaw: 0, pitch: .38, dist: 64 };
+const ZOOM_MIN = .3, ZOOM_MAX = 1.8;   // closer than before, so the pieces can be looked at during the build
 let userYaw = 0, userPitch = 0, userZoom = 1, lastInteract = 0, swayFrom = 0, swayW = 0, swayT = 0;
 function viewFor(mode) {
   if (mode === 'exploded') {
@@ -1540,8 +1541,20 @@ function moveCamera(to, dur) {
     const hit = ray.intersectObject(D.root, true).find(h => h.object.userData.role && h.object.visible);
     return hit ? hit.object.userData.role : null;
   };
-  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); lastInteract = performance.now(); hideHint(); });
+  // touch: two fingers pinch to zoom (any time, also while the build is playing); one finger turns the view
+  const touches = new Map(); let pinch = null;
+  const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = { d: spread(), z: userZoom }; drag = null; down = null; } }
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    lastInteract = performance.now();
+    if (pinch) return;
+    down = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY }; canvas.classList.add('drag'); hideHint();
+  });
+  const lift = e => { if (touches.delete(e.pointerId) && touches.size < 2 && pinch) { pinch = null; const t = [...touches.values()][0]; drag = t ? { ...t } : null; } };
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) { if (touches.size === 2) { userZoom = clamp(pinch.z * pinch.d / Math.max(20, spread()), ZOOM_MIN, ZOOM_MAX); lastInteract = performance.now(); } return; }
     if (!drag) { if (e.pointerType === 'mouse') { hoverRole = pick(e); canvas.classList.toggle('pick', !!hoverRole); } return; }
     userYaw -= (e.clientX - drag.x) * .005; userPitch += (e.clientY - drag.y) * .004;
     userYaw = clamp(userYaw, -1.3, 1.3); userPitch = clamp(userPitch, -.5, .9);
@@ -1549,13 +1562,14 @@ function moveCamera(to, dur) {
   });
   const end = () => { drag = null; canvas.classList.remove('drag'); };
   canvas.addEventListener('pointerup', e => {
+    const was = !!pinch || touches.size > 1; lift(e); if (was) { if (!touches.size) end(); return; }
     end();
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) { const r = pick(e); selectRole(r && r === openRole ? null : r); }
     down = null;
   });
-  canvas.addEventListener('pointercancel', () => { end(); down = null; });
+  canvas.addEventListener('pointercancel', e => { lift(e); end(); down = null; });
   canvas.addEventListener('pointerleave', () => { if (!drag) { hoverRole = null; canvas.classList.remove('pick'); } });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); userZoom = clamp(userZoom * Math.exp(e.deltaY * .001), .45, 1.8); lastInteract = performance.now(); }, { passive: false });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); userZoom = clamp(userZoom * Math.exp(e.deltaY * .001), ZOOM_MIN, ZOOM_MAX); lastInteract = performance.now(); }, { passive: false });
 })();
 
 /* =====================================================================
