@@ -36,8 +36,9 @@ button{font:inherit;color:inherit}
 .papers{position:fixed;right:max(18px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:max-content;max-width:calc(100% - 36px);max-height:calc(100% - 180px);overflow:auto;
   background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
   border:1px solid var(--line);border-radius:20px;padding:16px 16px 10px;box-shadow:0 18px 50px -24px rgba(60,35,20,.45);scrollbar-width:thin}
-.papers{transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1)}
-.papers.shut{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(16px)}
+.papers{transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s}
+/* fully hidden once faded, so its frosted glass can never flash through (e.g. while the print menu opens) */
+.papers.shut{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(16px);visibility:hidden;transition:opacity .25s,transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
 .papers{cursor:grab;touch-action:none}
 .papers.dragging{cursor:grabbing;transition:opacity .25s;user-select:none}
 .papers.moved{transform:none!important}
@@ -1661,6 +1662,8 @@ async function buildTimeline() {
     cam.target.copy(v.t); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;
   }
   S.mode = 'assembled'; S.apart = false; S.busy = false; setPlayIcon(); setUI();
+  // work out the PDF page count while idle, so the print menu opens instantly
+  const d = D; (window.requestIdleCallback || setTimeout)(() => { if (D === d && !d._np) d._np = pdfLayout().length; }, { timeout: 2500 });
 }
 const takeApart = () => runTimeline(takeApartAnim);
 const assemble = () => runTimeline(assembleAnim);
@@ -1831,7 +1834,7 @@ $('openRange').oninput = e => {
   if (S.busy || S.mode !== 'assembled') return;
   const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
 };
-$('printBtn').onclick = e => { e.stopPropagation(); const np = pdfLayout().length; $('dlPages').textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
+$('printBtn').onclick = e => { e.stopPropagation(); const np = D._np || (D._np = pdfLayout().length); $('dlPages').textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
 $('dlClose').onclick = () => { $('printPop').hidden = true; };
 $('dlGo').onclick = () => { $('printPop').hidden = true; printTemplates(document.querySelector('input[name=dlkind]:checked').value === 'color'); };
