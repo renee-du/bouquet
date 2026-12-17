@@ -912,9 +912,11 @@ const DESIGNS = {
     liner.slits.push([[-boxes[2].d, boxes[2].y1], [boxes[2].d, boxes[2].y1]]);
     // the strip's far fold (where it meets the right-hand page) isn't a hinge of the panel tree, so print it explicitly
     liner.extraCreases = boxes.map(b => ({ a: [b.d, b.y0], b: [b.d, b.y1], mountain: false, panel: 1 }));
-    // glue the sheet down everywhere except behind the strips, or nothing can pop up
-    liner.guides = [liner.outline.outer];
-    liner.noGlue = boxes.map(b => rect(-b.d - .15, b.y0 - .3, b.d + .15, b.y1 + .3));
+    // glue marks: the sheet's outline, and a line around the gift strips (glue goes between the two, never behind the strips)
+    const gm = .15, around = [];
+    boxes.forEach((b, i) => around.push([b.d + gm, i ? b.y0 : b.y0 - gm], [b.d + gm, i === boxes.length - 1 ? b.y1 + gm : b.y1]));
+    for (let i = boxes.length - 1; i >= 0; i--) { const b = boxes[i]; around.push([-b.d - gm, i === boxes.length - 1 ? b.y1 + gm : b.y1], [-b.d - gm, i ? b.y0 : b.y0 - gm]); }
+    liner.guides = [liner.outline.outer, around];
     const pieces = [basePiece('card'), liner];
     boxes.forEach((b, i) => {
       const A = 2 + i * 2, B = A + 1, m = .15, bh = b.y1 - b.y0 - 2 * m;
@@ -936,8 +938,8 @@ const DESIGNS = {
     return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
       'Use card stock (160-220 gsm) for the card and the inside sheet. Score every fold line before folding.',
       'Glue the ribbons onto the flat gift wraps and the bow onto the top gift (glue only inside its mark). Cut the slits in the inside sheet.',
-      'While the sheet is still flat, glue each wrap onto its strip, fold ticks on the spine. Fold the strips forward: valley at the sides, mountain at the spine.',
-      'Glue the inside sheet into the card, keeping glue off the hatched areas behind the strips.',
+      'While the sheet is still flat, glue each wrap onto its strip, fold ticks on the spine. Then fold the strips forward so the gifts pop out.',
+      'Glue the inside sheet into the card, putting glue only between its outline and the line around the gift strips.',
     ] };
   },
 
@@ -1093,7 +1095,7 @@ function build(name) {
       mesh.position.x = -hinge; mesh.castShadow = mesh.receiveShadow = true;
       if (pn.lift) p.pivots[i].add(mesh); else { pivot.add(mesh); p.pivots.push(pivot); }
     });
-    // crease marks (valley = dashes, mountain = dash-dot)
+    // crease marks
     const disp = { phi: PI / 2, theta: PI / 2, crease: PI / 2 };
     const fa = realFold(pd, def.pieces, disp);
     p.dash = dashMatBase.clone();
@@ -1102,14 +1104,14 @@ function build(name) {
       if (pn.parent == null) return;
       const ys = creaseSpans(pd.panels[pn.parent].poly, pn.poly, pn.hinge);
       const segs = [];
-      for (const [y0, y1] of ys) segs.push(...dashSegs([pn.hinge, y0], [pn.hinge, y1], .32, .18, fa[i] < 0));
+      for (const [y0, y1] of ys) segs.push(...dashSegs([pn.hinge, y0], [pn.hinge, y1], .32, .18, false));   // one fold style everywhere
       pn._crease = { spans: ys, mountain: fa[i] < 0 };
       if (!segs.length) return;
       const m = new THREE.Mesh(ribbonGeo(segs, .055, T + .002), p.dash); m.position.x = -pn.hinge; m.renderOrder = 2;
       p.pivots[i].add(m);
     });
     for (const ec of pd.extraCreases || []) {
-      const segs = dashSegs(ec.a, ec.b, .32, .18, ec.mountain), hx = pd.panels[ec.panel].hinge || 0;
+      const segs = dashSegs(ec.a, ec.b, .32, .18, false), hx = pd.panels[ec.panel].hinge || 0;
       const m = new THREE.Mesh(ribbonGeo(segs, .055, T + .002), p.dash); m.position.x = -hx; m.renderOrder = 2;
       p.pivots[ec.panel].add(m);
     }
@@ -1961,16 +1963,13 @@ function printTemplates(color) {
     let c = '';
     // header: page number and the key; every piece is labelled underneath
     c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 14} Td (${pdfText(`Page ${pages.length + 1} of ${layout.length}`)}) Tj ET\n`;
-    const kx = 792 - M - 400, ky = 612 - M - 14;
+    const kx = 792 - M - 250, ky = 612 - M - 14;
     c += `0.12 0.1 0.08 RG 0.5 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (valley fold) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.5 w [5 2 1 2] 0 d ${kx + 128} ${ky} m ${kx + 150} ${ky} l S BT /F1 8.5 Tf ${kx + 155} ${ky - 3} Td (mountain fold) Tj ET\n`;
-    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 216} ${ky} m ${kx + 238} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 243} ${ky - 3} Td (glue) Tj ET\n`;
-    const usesNoGlue = pg.items.some(it => D.pieces.some(p2 => p2.def.mount && p2.def.mount.host === it.pd.id && p2.def.noGlue));
+    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
+    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 104} ${ky} m ${kx + 126} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 131} ${ky - 3} Td (glue) Tj ET\n`;
     const usesTabs = pg.items.some(it => (it.pd.tabs || []).length);
-    let kx2 = kx + 268;
-    if (usesNoGlue) { c += `0.62 0.62 0.62 RG 0.4 w [] 0 d ${kx2} ${ky + 3} m ${kx2 + 12} ${ky - 3} l S ${kx2 + 4} ${ky + 3} m ${kx2 + 16} ${ky - 3} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx2 + 21} ${ky - 3} Td (no glue) Tj ET\n`; kx2 += 62; }
-    if (usesTabs && !color) c += `q 0.9 0.9 0.9 rg 0.6 0.6 0.6 RG 0.4 w [] 0 d ${kx2 - (usesNoGlue ? 0 : 0)} ${ky - 3} 14 6 re B Q BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx2 + 19} ${ky - 3} Td (${pdfText('tab: glue its back')}) Tj ET\n`;
+    let kx2 = kx + 158;
+    if (usesTabs && !color) c += `q 0.9 0.9 0.9 rg 0.6 0.6 0.6 RG 0.4 w [] 0 d ${kx2} ${ky - 3} 14 6 re B Q BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx2 + 19} ${ky - 3} Td (${pdfText('tab: glue its back')}) Tj ET\n`;
     {   // a 5 cm bar, so a print scaled to fit the page is caught before cutting
       const rx = M + 80, rl = 5 * PT;
       c += `0.3 0.28 0.26 RG 0.5 w [] 0 d ${rx} ${ky} m ${pdfNum(rx + rl)} ${ky} l S`;
@@ -2024,19 +2023,11 @@ function printTemplates(color) {
           c += `${GL} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
           if (p2.def.guideLabel) { const gb = bbox([g]), C = O([gb.x0 + gb.w / 2, gb.y0 + gb.h / 2]); c += `BT /F1 6.5 Tf ${dark ? '0.92 0.92 0.92' : '0.45 0.45 0.45'} rg ${pdfNum(+X(C[0]) - 1.8)} ${pdfNum(+Y(C[1]) - 2.2)} Td (${pdfText(p2.def.guideLabel)}) Tj ET\n`; }
         }
-        for (const ng of p2.def.noGlue || []) {
-          const q = shift(ng, m.x, m.y).map(O), gb = bbox([q]);
-          c += `q ${path(q)} W n ${dark ? '0.9 0.9 0.9' : '0.62 0.62 0.62'} RG 0.6 w [] 0 d`;
-          for (let u = gb.x0 - gb.h; u < gb.x1; u += .45) c += ` ${X(u)} ${Y(gb.y0)} m ${X(u + gb.h)} ${Y(gb.y1)} l S`;
-          c += ' Q\n';
-          const C = O([bbox([ng]).x0 + .25 + m.x, bbox([ng]).y1 - .55 + m.y]);
-          c += `BT /F1 7 Tf ${dark ? '0.95 0.93 0.9' : '0.4 0.38 0.36'} rg ${X(C[0])} ${Y(C[1])} Td (${pdfText('no glue')}) Tj ET\n`;
-        }
       }
       for (const g of pd.alsoGuides || []) c += `q ${shape}\nW* n ${GL} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S Q\n`;
-      for (const ec of pd.extraCreases || []) { const A = O(ec.a), B = O(ec.b); c += `${FL} RG 0.5 w ${ec.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
+      for (const ec of pd.extraCreases || []) { const A = O(ec.a), B = O(ec.b); c += `${FL} RG 0.5 w [3.5 2] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
       for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
-        const dash = `${FL} RG 0.5 w ${pn._crease.mountain ? '[5 2 1 2]' : '[3.5 2]'} 0 d`;
+        const dash = `${FL} RG 0.5 w [3.5 2] 0 d`;
         if (pd.ticks && y1 - y0 > 1.2) {
           // glued flat on the card: only short ticks at the edges, so no line runs across the finished front
           for (const [a, b] of [[y0, y0 + .45], [y1 - .45, y1]]) { const A = O([pn.hinge, a]), B = O([pn.hinge, b]); c += `${dash} ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
