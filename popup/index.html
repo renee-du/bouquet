@@ -81,8 +81,10 @@ canvas.pick{cursor:pointer}
 .pbtn{width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.06);display:grid;place-items:center;cursor:pointer;flex:none;color:var(--ink)}
 .pbtn:hover{background:rgba(0,0,0,.1)}
 .pbtn svg{width:16px;height:16px}
-.pbtn .i-play,.pbtn.paused .i-pause{display:none}
+.pbtn .i-play,.pbtn .i-replay,.pbtn.paused .i-pause{display:none}
 .pbtn.paused .i-play{display:block}
+.pbtn.paused.replay .i-play{display:none}
+.pbtn.paused.replay .i-replay{display:block}
 .prog{-webkit-appearance:none;appearance:none;width:190px;height:18px;background:transparent;cursor:pointer;flex:none;--p:0%}
 .prog::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(var(--ink),var(--ink)) 0/var(--p) 100% no-repeat,rgba(0,0,0,.12)}
 .prog::-moz-range-track{height:5px;border-radius:3px;background:rgba(0,0,0,.12)}
@@ -158,7 +160,7 @@ canvas.pick{cursor:pointer}
     <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 6.6 2.8 4v11.4l7.2 2.6zM10 6.6 17.2 4v11.4L10 18z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8.4 12.2h3.2v3.6H8.4z" fill="currentColor"/></svg></label>
   <div class="sep" id="openSep"></div>
   <div class="player wait" id="player">
-    <button class="pbtn paused" id="playBtn" aria-label="Play" title="Play (space)"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L7.4 4.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg></button>
+    <button class="pbtn paused" id="playBtn" aria-label="Play" title="Play (space)"><svg class="i-pause" viewBox="0 0 20 20" aria-hidden="true"><rect x="5.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/><rect x="11.5" y="4.5" width="3" height="11" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 4.6v10.8a.6.6 0 0 0 .9.5l8.4-5.4a.6.6 0 0 0 0-1L7.4 4.1a.6.6 0 0 0-.9.5z" fill="currentColor"/></svg><svg class="i-replay" viewBox="0 0 20 20" aria-hidden="true"><path d="M4.6 8.2A5.9 5.9 0 1 1 4.4 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M3.2 3.9l.9 4.9 4.8-1.2z" fill="currentColor" stroke="currentColor" stroke-width=".8" stroke-linejoin="round"/></svg></button>
     <input type="range" class="prog" id="progRange" min="0" max="1000" value="1000" step="1" style="--p:100%" disabled aria-label="Animation progress: drag to scrub">
   </div>
   <div class="sep" id="playerSep"></div>
@@ -198,6 +200,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const easeIO = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const easeOut = t => 1 - Math.pow(1 - t, 3);
 const easeIn = t => t * t * t;
+const easeSoftOut = t => 1 - Math.pow(1 - t, 3) * (1 - t * .35);   // quick lift, long gentle settle
 const easeSoft = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1528,10 +1531,12 @@ async function takeApartAnim() {
   // each piece lifts off, unfolds and settles on its sheet
   const order = assemblyOrder().reverse();
   for (const p of order) p.pre = 0;
-  const fl = order.map((p, i) => wait(i * .085).then(() => { p.flyLift = 5 + Math.random() * 3; return tween(1.15, k => { p.e = k; }, easeIO); }));
+  // pleated tree tiers relax open one after another with a soft settle, rather than all springing flat at once
+  const soft = D.name === 'tree', gap = soft ? .14 : .085;
+  const fl = order.map((p, i) => wait(i * gap).then(() => { p.flyLift = soft ? 3.5 + Math.random() * 2 : 5 + Math.random() * 3; return tween(soft ? 1.3 : 1.15, k => { p.e = k; }, soft ? easeSoftOut : easeIO); }));
   // the uncut paper slides back around them as the last pieces land
   for (const sh of D.sheets) setAwayDir(sh);
-  await wait(Math.max(.3, (order.length - 1) * .085 + .6));
+  await wait(Math.max(.3, (order.length - 1) * gap + .6));
   await Promise.all([lay, ...fl, ...D.sheets.map((sh, i) => wait(i * .06).then(() => tween(.8, k => { sh.away = 1 - k; sh.cut = 1 - k; }, easeOut)))]);
   S.mode = 'exploded';
 }
@@ -1541,12 +1546,12 @@ async function assembleAnim() {
   // cut every sheet: a glowing blade traces the printed lines
   const order = D.sheets.slice().sort((a, b) => (b.items.some(i => i.pd.isBase) ? 1 : 0) - (a.items.some(i => i.pd.isBase) ? 1 : 0));
   const aways = [];
-  await Promise.all(order.map((sh, i) => wait(i * .2).then(async () => {
+  await Promise.all(order.map((sh, i) => wait(i * .12).then(async () => {
     const len = sh.path.length * .09;
     // snowflakes have long, fiddly outlines; the blade whips round those quickly rather than lingering
     const flakes = sh.items.every(i => i.pd.role === 'flakes');
-    await tween(flakes ? .9 : clamp(.7 + len * .012, 1.0, 2.2), k => { sh.cut = k; }, flakes ? easeIO : easeSoft);
-    aways.push(tween(1.0, k => { sh.away = k; }, t => t));   // scraps fly off while the next step begins
+    await tween(flakes ? .6 : clamp(.45 + len * .006, .6, 1.1), k => { sh.cut = k; }, flakes ? easeIO : easeSoft);
+    aways.push(tween(.8, k => { sh.away = k; }, t => t));   // scraps fly off while the next step begins
   })));
   // pieces lift, fold and glue themselves on, in the order you'd build it;
   // tree tiers accordion and the snowman's body pieces fold in half on the way
@@ -1623,7 +1628,7 @@ function stepTimeline(dt) {
     // replaying from the finished card: the paper first comes apart (a little quicker than the full
     // deconstruct), the bar sliding back to the start, then the build plays
     const rw = S.rw;
-    if (tl.playing) { seekOn(rw.tl, rw.tl.t + dt * speed * RW_SPEED); if (rw.tl.t >= rw.tl.dur) { S.rw = null; seekTimeline(0); } }
+    if (tl.playing) { seekOn(rw.tl, rw.tl.t + dt * speed * rwSpeed()); if (rw.tl.t >= rw.tl.dur) { S.rw = null; seekTimeline(0); tl.playing = false; setPlayIcon(); } }   // back at the flat sheets: wait there for play
     if (!S.busy) { S.busy = true; setUI(); }
     return;
   }
@@ -1714,10 +1719,12 @@ function prewarm(names) {
   const run = () => {
     if (S.busy) return setTimeout(() => prewarm([n, ...names]), 400);
     const d = getDesign(n);
-    // compile its shaders now rather than on first show
-    const x = d.root.position.x; d.root.position.x = 400; d.root.visible = true;
-    try { renderer.compile(scene, camera); } catch (e) {}
-    d.root.visible = false; d.root.position.x = x;
+    // compile its shaders now rather than on first show (never touch the card that is on screen)
+    if (d !== D && !d.root.visible) {
+      const x = d.root.position.x; d.root.position.x = 400; d.root.visible = true;
+      try { renderer.compile(scene, camera); } catch (e) {}
+      d.root.visible = false; d.root.position.x = x;
+    }
     setTimeout(() => prewarm(names), 250);
   };
   (window.requestIdleCallback || (f => setTimeout(f, 60)))(run, { timeout: 1500 });
@@ -1740,7 +1747,8 @@ async function switchDesign(name) {
   D.root.position.x = 72; D.root.visible = true;
   // the two cards pass each other: the old one leaves as the new one comes in, so one is always on screen
   await Promise.all([
-    tween(.75, k => { old.root.position.x = -easeIn(k) * 72; }, t => t).then(() => { old.root.visible = false; old.root.position.x = 0; }),   // kept, so coming back is instant (and remembers your papers)
+    // its clipping planes (which keep the pop-up inside the covers) live in world space, so they travel with it
+    tween(.75, k => { const x = -easeIn(k) * 72, dx = x - old.root.position.x; old.root.position.x = x; for (const pl of old.clip) pl.constant -= pl.normal.x * dx; }, t => t).then(() => { old.root.visible = false; old.root.position.x = 0; }),   // kept, so coming back is instant (and remembers your papers)
     wait(.12).then(() => tween(.85, k => { D.root.position.x = 72 * (1 - k); }, easeOut)),
     moveCamera(viewFor('assembled'), 1.0),
     wait(.55).then(() => openCard(D.display.theta, 1.5)),
@@ -2092,6 +2100,7 @@ addEventListener('resize', () => { resize(); if (!S.busy) { const v = viewFor(S.
 let last = performance.now();
 let _progShown = -1;
 function updatePlayer() {
+  setPlayIcon();
   const tl = S.tl, on = !!tl && tl.design === D && tl.guide;
   const pl = document.getElementById('player');
   if (pl.classList.contains('wait') === on) { pl.classList.toggle('wait', !on); document.getElementById('progRange').disabled = !on; }
@@ -2100,9 +2109,15 @@ function updatePlayer() {
 }
 function setPlayIcon() {
   const tl = S.tl, b = document.getElementById('playBtn'), paused = !tl || !tl.playing;
-  b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); b.title = paused ? 'Play (space)' : 'Pause (space)';
+  const done = paused && !S.rw && (!tl || tl.t >= tl.dur - 1e-6);   // finished card: the button offers a replay
+  const key = (paused ? 1 : 0) + (done ? 2 : 0); if (b._k === key) return; b._k = key;
+  b.classList.toggle('paused', paused); b.classList.toggle('replay', done);
+  const label = done ? 'Replay' : paused ? 'Play' : 'Pause';
+  b.setAttribute('aria-label', label); b.title = label + ' (space)';
 }
 const RW_SPEED = 1.7;
+// replay take-apart: brisk for most cards; the tree's tiers relax open at their natural pace
+const rwSpeed = () => D.name === 'tree' ? 1 : RW_SPEED;
 async function engagePlayer() {
   const tl = S.tl; if (!tl) return;
   if (S.arriving) { tl.engaged = true; await finishTweens(); }
@@ -2114,6 +2129,7 @@ async function togglePlay() {
     if (D._de) { S.rw = { tl: D._de }; seekOn(D._de, 0); } else seekTimeline(0);   // take it apart first, then build
   }
   tl.playing = !tl.playing; setPlayIcon();
+  if (tl.playing && openRole) selectRole(null);   // play / replay puts the paper panel away
 }
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
