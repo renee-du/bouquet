@@ -114,6 +114,13 @@ canvas.pick{cursor:pointer}
 .dl-meta dd{margin:0}
 .dl-go{height:40px;border:0;border-radius:9px;background:#1f7aff;color:#fff;font-size:13.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
 .dl-go:hover{background:#1468e0}
+.dl-preview{position:fixed;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:12px;
+  box-shadow:0 1px 2px rgba(0,0,0,.06),0 20px 48px -14px rgba(40,25,15,.4);display:flex;gap:10px;max-width:calc(100% - 24px);animation:pvIn .16s ease}
+@keyframes pvIn{from{opacity:0;transform:translateX(-50%) translateY(6px)}to{opacity:1;transform:translateX(-50%)}}
+.dl-preview .pg{width:var(--pw,190px);aspect-ratio:11/8.5;border-radius:4px;background:#f6f3ef;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 2px 6px -3px rgba(0,0,0,.25);overflow:hidden;flex:none}
+.dl-preview .pg canvas{width:100%;height:100%;display:block}
+.dl-preview .pg.wait{background:linear-gradient(100deg,#f3efe9 30%,#fbf9f6 50%,#f3efe9 70%) 0 0/300% 100%;animation:pvShimmer 1.1s linear infinite}
+@keyframes pvShimmer{to{background-position:-150% 0}}
 .dl-go:focus-visible,.dl-opt:has(input:focus-visible){outline:2px solid #1f7aff;outline-offset:2px}
 
 .veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
@@ -177,6 +184,7 @@ canvas.pick{cursor:pointer}
   <dl class="dl-meta"><div><dt>Pages</dt><dd id="dlPages">–</dd></div></dl>
   <button class="dl-go" id="dlGo"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download</button>
 </div>
+<div class="dl-preview" id="dlPreview" aria-hidden="true" hidden></div>
 <svg class="grips" id="grips" aria-hidden="true"></svg>
 <div class="veil" id="veil"></div>
 
@@ -1850,6 +1858,59 @@ $('openRange').oninput = e => {
 $('printBtn').onclick = e => { e.stopPropagation(); const np = D._np || (D._np = pdfLayout().length); $('dlPages').textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
 $('dlClose').onclick = () => { $('printPop').hidden = true; };
+// hovering a PDF option previews its pages (mouse / trackpad only); the real PDF is built and drawn with pdf.js
+(() => {
+  const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+  let lib = null, shown = null; const cache = {};
+  const loadLib = () => lib || (lib = new Promise((res, rej) => {
+    const sc = document.createElement('script'); sc.src = PDFJS + 'pdf.min.js'; sc.onerror = rej;
+    sc.onload = async () => {
+      try { const w = await (await fetch(PDFJS + 'pdf.worker.min.js')).text(); pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([w], { type: 'text/javascript' })); }
+      catch (e) { pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'; }
+      res(pdfjsLib);
+    };
+    document.head.appendChild(sc);
+  }));
+  const keyFor = color => D.name + (color ? ':c:' + JSON.stringify(Object.keys(D.roles).map(k => D.roles[k].paper)) : ':o');
+  async function pagesFor(color) {
+    const key = keyFor(color); if (cache[key]) return cache[key];
+    return cache[key] = (async () => {
+      const pdfjs = await loadLib();
+      const data = new Uint8Array(await printTemplates(color, true).arrayBuffer());
+      const doc = await pdfjs.getDocument({ data }).promise, out = [];
+      for (let n = 1; n <= doc.numPages; n++) {
+        const pg = await doc.getPage(n), v1 = pg.getViewport({ scale: 1 }), sc = 560 / v1.width, vp = pg.getViewport({ scale: sc });
+        const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise; out.push(cv);
+      }
+      doc.destroy(); return out;
+    })().catch(e => { delete cache[key]; throw e; });
+  }
+  const box = $('dlPreview'), pop = $('printPop');
+  function place(n) {
+    const r = pop.getBoundingClientRect(), gap = 10, pad = 24 + 2;
+    const pw = Math.max(110, Math.min(250, (innerWidth - 48 - pad - gap * (n - 1)) / n, (r.top - 30 - pad) * 11 / 8.5));
+    box.style.setProperty('--pw', pw + 'px'); box.style.bottom = (innerHeight - r.top + 10) + 'px';
+  }
+  async function show(color) {
+    shown = color; const n = D._np || 3;
+    box.innerHTML = ''; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'pg wait'; box.appendChild(d); }
+    place(n); box.hidden = false;
+    try {
+      const cvs = await pagesFor(color); if (shown !== color || box.hidden) return;
+      box.innerHTML = ''; for (const c of cvs) { const d = document.createElement('div'); d.className = 'pg'; const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); d.appendChild(k); box.appendChild(d); }
+      place(cvs.length);
+    } catch (e) { if (shown === color) hide(); }
+  }
+  function hide() { shown = null; box.hidden = true; }
+  const hover = matchMedia('(hover: hover) and (pointer: fine)');
+  for (const opt of document.querySelectorAll('.dl-opt')) {
+    const color = opt.querySelector('input').value === 'color';
+    opt.addEventListener('mouseenter', () => { if (hover.matches) show(color); });
+    opt.addEventListener('mouseleave', hide);
+  }
+  new MutationObserver(() => { if (pop.hidden) hide(); }).observe(pop, { attributes: true, attributeFilter: ['hidden'] });
+})();
 $('dlGo').onclick = () => { $('printPop').hidden = true; printTemplates(document.querySelector('input[name=dlkind]:checked').value === 'color'); };
 addEventListener('keydown', e => { if (e.key === 'Escape') $('printPop').hidden = true; });
 $('papersClose').onclick = () => selectRole(null);
@@ -2001,7 +2062,7 @@ function pdfLayout() {
   }
   return layout;
 }
-function printTemplates(color) {
+function printTemplates(color, noDownload) {
   const images = [], imgFor = {};
   const pages = [];
   const M = 16, HEAD = 30;
@@ -2082,6 +2143,7 @@ function printTemplates(color) {
     pages.push({ content: c });
   });
   const blob = makePDF(pages, images);
+  if (noDownload) return blob;
   const url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = `pop-up-card-${D.name}-${color ? 'colour' : 'outlines'}.pdf`;
   document.body.appendChild(a); a.click(); a.remove();
