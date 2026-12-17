@@ -637,8 +637,7 @@ function drawStringLights(x, PX, ob) {
   const pins = [x0 + .35, x0 + W * .23, -2.1, 2.1, x0 + W * .77, x0 + W - .35];
   const rows = [H - 1.3, H - 5.5];
   for (const ry of rows) {
-    // the lower row keeps to the outside, clear of the tiers' glue spots
-    for (let i = 0; i < pins.length - 1; i++) if (i !== 2 && (ry === rows[0] || i === 0 || i === pins.length - 2)) swags.push([pins[i], ry, pins[i + 1], ry, 1.5]);
+    for (let i = 0; i < pins.length - 1; i++) if (i !== 2) swags.push([pins[i], ry, pins[i + 1], ry, 1.5]);
   }
   const pt = (s, t) => { const [ax, ay, bx, by, sag] = s; return [ax + (bx - ax) * t, ay + (by - ay) * t - sag * 4 * t * (1 - t)]; };
   const ink = '#2a231d';
@@ -2012,18 +2011,6 @@ function printTemplates(color) {
           for (let u = x0; u < bb.x1; u += TILE) for (let v = y0; v < bb.y1; v += TILE) c += `q ${pdfNum(t)} 0 0 ${pdfNum(t)} ${X(u)} ${Y(v)} cm /${imgFor[it.roleKey]} Do Q\n`;
           c += 'Q\n';
         } else c += `${rgbOf(P.hex)} rg ${shape}\nf*\n`;
-        if (pd.art) {
-          const key = 'art:' + pd.id;
-          if (!imgFor[key]) {
-            const APX = 60, cv = makeCanvas(Math.round(sb.w * APX), Math.round(sb.h * APX)), cx2 = cv.getContext('2d');
-            cx2.fillStyle = P.hex; cx2.fillRect(0, 0, cv.width, cv.height); pd.art(cx2, APX, sb);
-            const bin = atob(cv.toDataURL('image/jpeg', .9).split(',')[1]), bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-            imgFor[key] = 'Im' + images.length; images.push({ name: imgFor[key], w: cv.width, h: cv.height, bytes });
-          }
-          const A = O([sb.x0, sb.y0]);
-          c += `q ${shape}\nW* n ${pdfNum(sb.w * PT)} 0 0 ${pdfNum(sb.h * PT)} ${X(A[0])} ${Y(A[1])} cm /${imgFor[key]} Do Q\n`;
-        }
       }
       // on dark papers the marks are drawn light, so they still show
       const hx = P.hex.replace('#', ''), lum = (0.299 * parseInt(hx.slice(0, 2), 16) + 0.587 * parseInt(hx.slice(2, 4), 16) + 0.114 * parseInt(hx.slice(4, 6), 16)) / 255;
