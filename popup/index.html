@@ -108,6 +108,7 @@ canvas.pick{cursor:pointer}
 .dl-opt svg{width:30px;height:30px;flex:none}
 .dl-opt b{display:block;font-weight:500}
 .dl-opt small{display:block;color:var(--muted);font-size:11.5px;margin-top:1px}
+.dl-note{margin:0;padding:10px 0 0;border-top:1px solid rgba(0,0,0,.08);font-size:12px;color:var(--muted);line-height:1.4}
 .dl-meta{margin:0;display:flex;flex-direction:column;gap:6px;font-size:12px;padding:10px 0 0;border-top:1px solid rgba(0,0,0,.08)}
 .dl-meta div{display:flex;justify-content:space-between}
 .dl-meta dt{color:var(--muted)}
@@ -178,10 +179,10 @@ canvas.pick{cursor:pointer}
 <div class="pop" id="printPop" role="dialog" aria-labelledby="dlTitle" hidden>
   <div class="dl-head"><h3 id="dlTitle">Download PDF</h3><button class="x" id="dlClose" aria-label="Close" title="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
   <div class="dl-opts" role="radiogroup" aria-label="Template style">
-    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print, then trace or cut onto card stock</small></span></label>
-    <label class="dl-opt"><input type="radio" name="dlkind" value="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span><b>Full colour</b><small>Print on plain white paper</small></span></label>
+    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small class="dl-np">–</small></span></label>
+    <label class="dl-opt"><input type="radio" name="dlkind" value="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span><b>With color</b><small class="dl-np">–</small></span></label>
   </div>
-  <dl class="dl-meta"><div><dt>Pages</dt><dd id="dlPages">–</dd></div></dl>
+  <p class="dl-note">Print, then trace or cut onto card stock/construction paper</p>
   <button class="dl-go" id="dlGo"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></svg>Download</button>
 </div>
 <div class="dl-preview" id="dlPreview" aria-hidden="true" hidden></div>
@@ -1636,24 +1637,21 @@ async function assembleAnim() {
     await tween(.6, k => { for (const p of stack) { p.hold = hov(p) * (1 - k); p.clz = lerp(HALF, 1, smooth(.35, 1, k)); } }, easeIO);
     await tween(.65, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
   };
-  // the tree's star meets its stand mid-flight: the stand sets off on a longer flight, the star catches it
-  // about two-thirds of the way along and the two carry on to the inside sheet together
+  // the tree's star meets its stand mid-flight: the star sets off a little ahead of the stand, reaches it
+  // partway along its path, and the two carry on to the inside sheet together
   const sHost = D.name === 'tree' ? ps.find(p => p.def.id === 'starmount') : null, sGuest = sHost && ps.find(p => p.def.id === 'star');
-  let hostAt = null;
-  const hostArrived = sHost && new Promise(res => { hostAt = res; });
-  await Promise.all([...aways, ...ps.map((p, i) => wait(p === sGuest ? 0 : i * (ps.length > 14 ? .14 : .2)).then(async () => {
-    if (p === sGuest) await hostArrived;   // the star sets off just after the stand
+  const STAR_LEAD = .51, gapT = ps.length > 14 ? .14 : .2;
+  await Promise.all([...aways, ...ps.map((p, i) => wait(p === sGuest ? Math.max(0, ps.indexOf(sHost) * gapT - STAR_LEAD) : i * gapT).then(async () => {
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
     if (i === trigger) closeIn();
     p.flyLift = stack.includes(p) ? 3 + Math.random() * 1.5 : 6 + Math.random() * 4;
     // the last body leaf is still settling onto the stack as the stack starts down, so no time is lost waiting
     let down = null;
     const lastLeaf = stack.length && p === stack[stack.length - 1];
-    const fd = p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : p === sHost ? 1.8 : p === sGuest ? .7 : 1.2;
+    const fd = p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : 1.2;
     await tween(fd, k => {
       p.e = 1 - k;
       if (lastLeaf && k > .72 && !down) down = glueDown();
-      if (p === sHost && k > .01 && hostAt) { hostAt(); hostAt = null; }
     }, easeIO);
     if (down) await down;
   }))]);
@@ -1939,7 +1937,7 @@ $('openRange').oninput = e => {
   if (S.busy || S.mode !== 'assembled') return;
   const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
 };
-$('printBtn').onclick = e => { e.stopPropagation(); const np = D._np || (D._np = pdfLayout().length); $('dlPages').textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
+$('printBtn').onclick = e => { e.stopPropagation(); const np = D._np || (D._np = pdfLayout().length); for (const el of document.querySelectorAll('.dl-np')) el.textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
 $('dlClose').onclick = () => { $('printPop').hidden = true; };
 // hovering a PDF option previews its pages (mouse / trackpad only); the real PDF is built and drawn with pdf.js
@@ -2230,7 +2228,7 @@ function printTemplates(color, noDownload) {
   const blob = makePDF(pages, images);
   if (noDownload) return blob;
   const url = URL.createObjectURL(blob), a = document.createElement('a');
-  a.href = url; a.download = `pop-up-card-${D.name}-${color ? 'colour' : 'outlines'}.pdf`;
+  a.href = url; a.download = `pop-up-card-${D.name}-${color ? 'color' : 'outlines'}.pdf`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
   return blob;
