@@ -1586,8 +1586,10 @@ async function assembleAnim() {
   const glueDown = async () => {
     await wait(.25);
     await tween(.9, k => { for (const p of stack) p.hold = hov(p) * (1 - k); }, easeIO);
-    await wait(.1);
-    await tween(.9, k => { for (const p of stack) p.clz = HALF * (1 - k); }, easeSoft);
+    // placed on the card: pressed flat, then opened out with the card like every other piece
+    await tween(.45, k => { for (const p of stack) p.clz = lerp(HALF, 1, k); }, easeIO);
+    await wait(.12);
+    await tween(1.0, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
   };
   await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
