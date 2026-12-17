@@ -1234,11 +1234,45 @@ function layoutSheets(design, defs) {
       sheet.w = Math.max(sheet.w, sx - GAP + 2 * MARGIN); sheet.h = Math.max(sheet.h, sy + rowH + 2 * MARGIN);
     }
   }
-  // arrange on the mat: card sheet in the centre, the rest in columns either side
+  design.sheets = sheets;
+  arrangeSheets(design, isPortrait());
+}
+// portrait phones lay the sheets out tall (rows above and below the card sheet) instead of wide
+const isPortrait = () => innerWidth < innerHeight * .9;
+function arrangeSheets(design, portrait) {
+  const sheets = design.sheets;
+  design._portrait = portrait;
+  // arrange on the mat: card sheet in the centre, the rest in columns either side (or rows above / below)
   const base = sheets.find(s => s.items.some(i => i.pd.isBase));
   const rest = sheets.filter(s => s !== base).sort((a, b) => b.w * b.h - a.w * a.h);
   // base sheet placed so the flat card sits exactly at the assembly spot
   base.x = -(base.items[0].ox); base.y = -base.items[0].oy; base.rot = 0;
+  if (portrait) {
+    const gap = 1.3, cx = base.x + base.w / 2, minW = Math.max(base.w, ...rest.map(s => s.w));
+    // shelf-pack the other sheets into rows, then stack the rows below and above the card sheet
+    // (whichever side is shorter so far, nearest rows first). Try a few row widths and keep the
+    // one whose overall shape best fills a phone screen (about 2 wide to 3 tall, with room round the edges)
+    const pack = maxW => {
+      const r = rng(design.name.length * 31), rows = []; let row = null;
+      for (const sh of rest) {
+        if (!row || row.w + gap + sh.w > maxW + 1e-6) { row = { items: [], w: -gap, h: 0 }; rows.push(row); }
+        row.items.push(sh); row.w += gap + sh.w; row.h = Math.max(row.h, sh.h);
+      }
+      let below = base.y - gap, above = base.y + base.h + gap, hb = 0, ha = 0, W = base.w;
+      const place = [];
+      for (const rw of rows) {
+        let y;
+        if (hb <= ha) { y = below - rw.h; below = y - gap; hb += rw.h + gap; } else { y = above; above = y + rw.h + gap; ha += rw.h + gap; }
+        let x = cx - rw.w / 2; W = Math.max(W, rw.w);
+        for (const sh of rw.items) { place.push([sh, x, y + (rw.h - sh.h) / 2, (r() - .5) * .06]); x += sh.w + gap; }
+      }
+      const H = above - below - 2 * gap;
+      return { place, score: Math.min(.65 / (W + 8), 1 / (H + 6)) };
+    };
+    let best = null;
+    for (const k of [1, 1.2, 1.4, 1.6, 1.8, 2.1]) { const p = pack(minW * k); if (!best || p.score > best.score + 1e-9) best = p; }
+    for (const [sh, x, y, rot] of best.place) { sh.x = x; sh.y = y; sh.rot = rot; }
+  } else {
   const bx0 = base.x, bx1 = base.x + base.w, cols = [];
   const colGap = 1.5, maxColH = Math.max(base.h * 1.45, ...rest.map(s => s.h));
   const r = rng(design.name.length * 31);
@@ -1267,10 +1301,20 @@ function layoutSheets(design, defs) {
       edge += side * (c.w + colGap * 1.4);
     }
   }
-  design.sheets = sheets;
+  }
   const bb = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
   for (const s of sheets) { bb.x0 = Math.min(bb.x0, s.x); bb.y0 = Math.min(bb.y0, s.y); bb.x1 = Math.max(bb.x1, s.x + s.w); bb.y1 = Math.max(bb.y1, s.y + s.h); }
   design.bounds = bb;
+}
+// after the phone turns: move the sheets to the other layout (the recorded animations are redone)
+function relayout(design) {
+  arrangeSheets(design, isPortrait());
+  for (const sh of design.sheets) {
+    if (!sh.group) continue;
+    sh.matrix = sheetMatrix(sh); sh.group.matrix.copy(sh.matrix);
+    for (const it of sh.items) it.pd._layout = sh.matrix.clone().multiply(new THREE.Matrix4().makeTranslation(it.ox, it.oy, 0));
+  }
+  design._tl = design._de = null;
 }
 // sheet frame: flat (u,v) on the sheet -> world, lying face up on the mat.
 // The card's lying pose maps flat (x,y) to world (x, -y) around PLIE.
@@ -1445,11 +1489,14 @@ function viewFor(mode) {
     const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, w = b.x1 - b.x0 + 8, h = b.y1 - b.y0 + 6;
     const desk = innerWidth > 860;
     // usable screen area: clear of the dock (the paper panel only appears on demand)
-    const uw = innerWidth - (desk ? 140 : 30), uh = innerHeight - (desk ? 190 : 330);
+    // phones: the free area runs from the top of the screen down to the style buttons above the toolbar
+    const top = desk ? 0 : 14, bottom = desk ? 190 : 158;
+    const uw = innerWidth - (desk ? 140 : 24), uh = innerHeight - top - bottom;
     const pitch = 1.2, fov = camera.fov * PI / 180, k = 2 * Math.tan(fov / 2);
     const ppcm = Math.min(uw / w, uh / (h * Math.sin(pitch)));
     const dist = innerHeight / ppcm / k;
-    const offX = 0, offY = desk ? (-10) / ppcm : (60 / ppcm);
+    // centre the layout in that free area rather than on the whole screen
+    const offX = 0, offY = desk ? (-10) / ppcm : -((bottom - top) / 2) / (ppcm * Math.sin(pitch));
     return { target: new THREE.Vector3(PLIE.x + cx + offX, MATH, PLIE.z - cy - offY), yaw: 0, pitch, dist };
   }
   const mobile = innerWidth < 860, aspect = innerWidth / innerHeight;
@@ -1738,7 +1785,9 @@ function enterAssembled(d, closed) {
   for (const sh of d.sheets) { sh.cut = 1; sh.away = 1; }
   S.stand = d.display.stand; S.sym = 1; S.baseDash = 0; S.theta = closed ? .03 : d.display.theta;
   // one mat for every card (sized to fit all their pieces), so it stays put when switching styles
-  if (!matMesh) buildMat(96, 30, PLIE.x, PLIE.z - 8);
+  // (one for wide screens, one for portrait phones, whose sheets are laid out tall)
+  const pt = !!d._portrait;
+  if (!matMesh || matMesh._portrait !== pt) { if (pt) buildMat(37, 70, PLIE.x, PLIE.z - 7.6); else buildMat(96, 30, PLIE.x, PLIE.z - 8); matMesh._portrait = pt; }
 }
 // designs are built once and cached; the others are prepared quietly after the intro
 const designCache = {};
@@ -1772,6 +1821,7 @@ async function switchDesign(name) {
   }
   // the new card is ready (and its build recorded) before it slides in, while the old one is still on screen
   D = getDesign(name); S.mode = 'assembled'; S.apart = false;
+  if (D._portrait !== isPortrait()) relayout(D);
   await recordTimelines();
   for (const p of D.pieces) p.pre = 0;
   enterAssembled(D, true); renderRoles(); setUI();
@@ -2183,6 +2233,21 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
 }
+let relayoutPending = false;
+// nothing moving: no playback, rewind, arriving card or style switch (a paused build counts as quiet)
+const quiet = () => !!(S.tl && S.tl.design === D && !S.tl.playing && !S.tl.dragging && !S.rw && !S.arriving);
+async function relayoutCurrent() {
+  if (!quiet() || D._portrait === isPortrait()) return;
+  const f = S.tl && S.tl.design === D ? S.tl.t / S.tl.dur : 1;
+  S.busy = true; setUI();
+  relayout(D); enterAssembled(D, false);
+  await recordTimelines();
+  S.tl = D._tl; S.tl.playing = false; seekTimeline(f * S.tl.dur);
+  // mid-build the recorded camera applies; on the finished card use the normal view (the recording ends close in)
+  if (f >= 1) { const v = viewFor('assembled'); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist; }
+  S.busy = false; setPlayIcon(); setUI();
+}
+addEventListener('resize', () => { if (D && D._portrait !== isPortrait()) relayoutPending = true; });
 addEventListener('resize', () => { resize(); if (!S.busy) { const v = viewFor(S.mode); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist; } });
 let last = performance.now();
 let _progShown = -1;
@@ -2222,6 +2287,7 @@ function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
   if (!S.sim) stepTweens(dt);
   stepTimeline(dt);
+  if (relayoutPending && D && quiet()) { relayoutPending = false; relayoutCurrent(); }
   updatePieces(); updateSheets(); updateHighlight(t);
   applyCamera(t);
   renderer.render(scene, camera);
