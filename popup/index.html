@@ -124,8 +124,6 @@ canvas.pick{cursor:pointer}
 .dl-go:focus-visible,.dl-opt:has(input:focus-visible){outline:2px solid #1f7aff;outline-offset:2px}
 
 .veil{position:fixed;inset:0;background:#e9e1d6;transition:opacity 1.2s ease;pointer-events:none}
-/* reduced motion: camera moves become a soft fade through the background colour */
-.dip{position:fixed;inset:0;background:#e9e1d6;opacity:0;pointer-events:none}
 .veil.gone{opacity:0}
 
 @media (max-width:860px){
@@ -146,7 +144,6 @@ canvas.pick{cursor:pointer}
 </head>
 <body>
 <canvas id="gl" aria-label="A 3D pop-up card. Drag to look around it."></canvas>
-<div class="dip" id="dip" aria-hidden="true"></div>
 
 <nav class="styles" id="styles" aria-label="Card design">
   <button data-style="presents" class="on" aria-pressed="true" aria-label="Present pile" title="Present pile">
@@ -1524,14 +1521,6 @@ function applyCamera(t) {
 function moveCamera(to, dur) {
   const from = { target: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
   const uy = userYaw, up = userPitch, uz = userZoom;
-  if (reduceMotion) {
-    // no swooping: fade out, cut to the new view, fade back in (same length as the move it replaces)
-    let cut = false;
-    return tween(Math.min(dur, 1.1), k => {
-      S.dip = k < .5 ? smooth(.1, .5, k) : 1 - smooth(.5, .9, k);
-      if (k >= .5 && !cut) { cut = true; cam.target.copy(to.target); cam.yaw = to.yaw; cam.pitch = to.pitch; cam.dist = to.dist; userYaw = userPitch = 0; userZoom = 1; }
-    }, t => t);
-  }
   return tween(dur, k => {
     cam.target.lerpVectors(from.target, to.target, k);
     cam.yaw = lerp(from.yaw, to.yaw, k); cam.pitch = lerp(from.pitch, to.pitch, k); cam.dist = lerp(from.dist, to.dist, k);
@@ -1693,7 +1682,7 @@ async function assembleAnim() {
 const TL_DT = 1 / 60;
 function captureState() {
   return {
-    s: [S.theta, S.stand, S.sym, S.baseDash, S.dip || 0],
+    s: [S.theta, S.stand, S.sym, S.baseDash],
     p: D.pieces.map(p => [p.e, p.pre || 0, p.flyLift == null ? 7 : p.flyLift, p.clz || 0, p.hold || 0]),
     h: D.sheets.map(sh => [sh.cut, sh.away]),
     c: [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist],
@@ -1701,7 +1690,7 @@ function captureState() {
 }
 function applyState(a, b, k) {
   const L = (x, y) => x + (y - x) * k;
-  [S.theta, S.stand, S.sym, S.baseDash, S.dip] = a.s.map((v, i) => L(v, b.s[i] == null ? v : b.s[i]));
+  [S.theta, S.stand, S.sym, S.baseDash] = a.s.map((v, i) => L(v, b.s[i]));
   D.pieces.forEach((p, i) => { p.e = L(a.p[i][0], b.p[i][0]); p.pre = L(a.p[i][1], b.p[i][1]); p.flyLift = b.p[i][2]; p.clz = L(a.p[i][3], b.p[i][3]); p.hold = L(a.p[i][4], b.p[i][4]); });
   D.sheets.forEach((sh, i) => { sh.cut = L(a.h[i][0], b.h[i][0]); sh.away = L(a.h[i][1], b.h[i][1]); });
   const c = a.c.map((v, i) => L(v, b.c[i]));
@@ -1850,17 +1839,6 @@ async function switchDesign(name) {
   for (const p of D.pieces) p.pre = 0;
   enterAssembled(D, true); renderRoles(); setUI();
   S.tl = D._tl; S.tl.playing = false; S.tl.t = S.tl.dur; S.tl.engaged = false; S.arriving = true; setPlayIcon();   // the bar is live as soon as the new card arrives
-  if (reduceMotion) {
-    // no sliding: fade through the background, swap cards, fade back and open
-    await tween(.3, k => { S.dip = k; }, t => t);
-    old.root.visible = false; old.root.position.x = 0; D.root.position.x = 0; D.root.visible = true;
-    const v = viewFor('assembled'); cam.target.copy(v.target); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;
-    await tween(.35, k => { S.dip = 1 - k; }, t => t);
-    await openCard(D.display.theta, 1.5);
-    S.arriving = false;
-    await buildTimeline();
-    return;
-  }
   D.root.position.x = 72; D.root.visible = true;
   // the two cards pass each other: the old one leaves as the new one comes in, so one is always on screen
   await Promise.all([
@@ -2318,7 +2296,6 @@ async function togglePlay() {
   tl.playing = !tl.playing; setPlayIcon();
   if (tl.playing && openRole) selectRole(null);   // play / replay puts the paper panel away
 }
-const dipEl = document.getElementById('dip');
 function frame(t) {
   const dt = Math.min(.05, (t - last) / 1000); last = t;
   if (!S.sim) stepTweens(dt);
@@ -2326,7 +2303,6 @@ function frame(t) {
   if (relayoutPending && D && quiet()) { relayoutPending = false; relayoutCurrent(); }
   updatePieces(); updateSheets(); updateHighlight(t);
   applyCamera(t);
-  if (reduceMotion) { const o = (S.dip || 0).toFixed(3); if (dipEl._o !== o) { dipEl._o = o; dipEl.style.opacity = o; } }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
