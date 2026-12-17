@@ -1173,7 +1173,7 @@ function build(name) {
       x.filter = `blur(${.07 * PX}px)`; x.fillStyle = '#000';
       x.beginPath(); pd.outline.outer.forEach(([a, b], i) => { const X = (a - ob.x0 + pad + off[0]) * PX, Y = (ob.y1 - b + pad - off[1]) * PX; i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.closePath(); x.fill();
       const tex = new THREE.CanvasTexture(c);
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: design.clip });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: .42, depthWrite: false, clippingPlanes: design.clip });
       p.shadowMat = mat;
       const W = ob.w + 2 * pad, Hh = ob.h + 2 * pad, ox = ob.x0 - pad, oy = ob.y0 - pad;
       pd.panels.forEach((pn, i) => {
