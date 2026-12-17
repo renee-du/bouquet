@@ -1700,13 +1700,12 @@ function prewarm(names) {
 }
 async function switchDesign(name) {
   if (S.busy || (D && D.name === name)) return;
-  S.busy = true; setUI();
+  S.busy = true; S.tl = null; setUI();   // drop the old card's timeline first, so it can't mark the switch finished early
   const old = D;
   if (S.mode === 'assembled') {
     const th0 = S.theta;
     await Promise.all([tween(.7, k => { S.theta = lerp(th0, .03, k); }, easeIO), wait(.35).then(() => tween(.6, k => { old.root.position.x = -easeIn(k) * 70; }, t => t))]);
   }
-  S.tl = null;
   old.root.visible = false;   // kept, so coming back is instant (and remembers your papers)
   D = getDesign(name); S.mode = 'assembled'; S.apart = false; setUI();
   for (const p of D.pieces) p.pre = 0;
@@ -1781,7 +1780,8 @@ function refreshRole(key) {
 }
 function setUI() {
   const busy = S.busy;
-  $('printBtn').disabled = busy;
+  // printing only needs the design, not the animation state, so it works mid-build too; only blocked while a card is still arriving
+  $('printBtn').disabled = busy && !(S.tl && S.tl.design === D);
   if (!busy && S.pending) { const n = S.pending; S.pending = null; speed = 1; if (D && n !== D.name) { setTimeout(() => switchDesign(n)); } }
   const shown = S.pending || (D && D.name);
   for (const b of document.querySelectorAll('#styles button')) { const on = b.dataset.style === shown; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
