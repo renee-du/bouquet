@@ -958,7 +958,9 @@ const DESIGNS = {
     // the star is narrower than the stand's faces, so its points never reach the stand's tabs or the inside sheet,
     // and it sits high enough to clear the top tier as the card closes
     pieces.push(prism('starmount', 'stand', 1.2, .6, 1.2, { host: 'liner', panel: 0, x: 0, y: 13.2, layer: 1, crease: ['liner', 1] }));
-    pieces.push(vfold('star', 'star', star(0, 0, 1.05, .45), { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { noGuides: true }));
+    // glue mark on the stand: only the part of the star that lies on it (the stand is 1.2 tall, the star centred .85 up)
+    const sp = star(0, 0, 1.05, .45);
+    pieces.push(vfold('star', 'star', sp, { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { guides: [clipY(sp, 1.2 - .85 - .03)] }));
     return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
   },
 
@@ -1345,7 +1347,7 @@ function updatePieces() {
   for (const p of D.pieces) {
     const pd = p.def;
     // where am I? blend between glued-on and lying on my sheet
-    if (p.shadowMat) p.shadowMat.opacity = .42 * (1 - smooth(0, .04, p.e)) * (1 - smooth(.15, .5, p.pre || 0));
+    if (p.shadowMat) p.shadowMat.opacity = .42 * (1 - smooth(0, .04, p.e)) * (1 - smooth(.15, .5, p.pre || 0)) * (1 - smooth(0, .4, p.hold || 0));
     if (pd.isBase) { cardMatrix(p.group.matrix); p.m = 1; }
     else {
       const k = easeSoft(p.e);
@@ -1358,9 +1360,11 @@ function updatePieces() {
         const tn = Math.tan(c / 2);
         p.mount.position.x = p.mount.userData.x0 + h * Math.min(Math.max(tn, 0), .45) - mz * clamp(tn, -1.5, 1.5);   // stays tucked inside the rounded spine
       }
-      if (pd.mount.rot) { const c = p.crease ? p.crease.userData.fold || 0 : phi; p.mount.rotation.y = pd.mount.rot({ theta: PI - c }); }
+      // clz: this piece behaves as if the card were closed (the snowman's body leaves, stacked and glued before they go on)
+      if (pd.mount.rot) { const c = p.crease ? p.crease.userData.fold || 0 : phi; p.mount.rotation.y = pd.mount.rot({ theta: p.clz ? lerp(PI - c, .02, p.clz) : PI - c }); }
       p.mount.updateMatrixWorld(true);
       _mm.multiplyMatrices(_rootInv, p.mount.matrixWorld);   // into the design's own frame
+      if (p.hold) { _mm.elements[13] += p.hold; _mm.elements[14] += p.hold * 1.1; }   // hovering above (and in front of) its glued spot
       if (k <= 0) p.group.matrix.copy(_mm);
       else if (k >= 1 && p.pre > 0) { _mm.copy(pd._layout); _mm.elements[13] += easeSoft(Math.min(1, p.pre * 2.5)) * 2.6; p.group.matrix.copy(_mm); }
       else {
@@ -1375,7 +1379,7 @@ function updatePieces() {
     }
     // fold the creases
     const crease = pd.isBase ? phi : (p.crease ? p.crease.userData.fold || 0 : phi);
-    const fa = pd.fold({ phi, crease, theta: PI - crease });
+    const fa = pd.fold({ phi, crease, theta: p.clz ? lerp(PI - crease, .02, p.clz) : PI - crease });
     if (pd.pleat && p.pre > 0 && !pd._sg) pd._sg = pd.fold({ phi: PI / 2, crease: PI / 2, theta: PI / 2 }).map(Math.sign);
     const N = p.pivots.length;
     for (let i = 1; i < N; i++) {
@@ -1571,12 +1575,26 @@ async function assembleAnim() {
   let lastPleat = -1; ps.forEach((p, i) => { if (p.def.pleat) lastPleat = i; });
   const trigger = lastPleat >= 0 ? lastPleat : Math.floor(ps.length * .4);
   const closeIn = () => moveCamera({ target: new THREE.Vector3(0, MATH + 2, 1.5), yaw: 0, pitch: .82, dist: (desk ? 72 : 96) }, 2.2);
+  // the snowman's body leaves are glued to each other first: each lands, folded, on a stack hovering over the
+  // card; once all are on, the stack goes down as one piece and fans open
+  const stack = D.name === 'snowman' ? ps.filter(p => /^body\d/.test(p.def.id)) : [];
+  const H = 4.5, hov = p => H + stack.indexOf(p) * .09;
+  for (const p of stack) { p.clz = 1; p.hold = hov(p); }
+  let landed = 0;
+  const glueDown = async () => {
+    await wait(.25);
+    await tween(.9, k => { for (const p of stack) p.hold = hov(p) * (1 - k); }, easeIO);
+    await wait(.1);
+    await tween(1.0, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
+  };
   await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
     if (i === trigger) closeIn();
-    p.flyLift = 6 + Math.random() * 4;
-    return tween(p.def.pleat ? 1.5 : 1.2, k => { p.e = 1 - k; }, easeIO);
+    p.flyLift = stack.includes(p) ? 3 + Math.random() * 1.5 : 6 + Math.random() * 4;
+    await tween(p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : 1.2, k => { p.e = 1 - k; }, easeIO);
+    if (stack.includes(p) && ++landed === stack.length) await glueDown();
   }))]);
+  for (const p of stack) { p.clz = 0; p.hold = 0; }
   for (const p of ps) p.pre = 0;
   // close the card to press everything flat ...
   await tween(1.15, k => { S.theta = lerp(PI, .03, k); S.baseDash = 1 - k; }, easeIO);
@@ -1599,7 +1617,7 @@ const TL_DT = 1 / 60;
 function captureState() {
   return {
     s: [S.theta, S.stand, S.sym, S.baseDash],
-    p: D.pieces.map(p => [p.e, p.pre || 0, p.flyLift == null ? 7 : p.flyLift]),
+    p: D.pieces.map(p => [p.e, p.pre || 0, p.flyLift == null ? 7 : p.flyLift, p.clz || 0, p.hold || 0]),
     h: D.sheets.map(sh => [sh.cut, sh.away]),
     c: [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist],
   };
@@ -1607,7 +1625,7 @@ function captureState() {
 function applyState(a, b, k) {
   const L = (x, y) => x + (y - x) * k;
   [S.theta, S.stand, S.sym, S.baseDash] = a.s.map((v, i) => L(v, b.s[i]));
-  D.pieces.forEach((p, i) => { p.e = L(a.p[i][0], b.p[i][0]); p.pre = L(a.p[i][1], b.p[i][1]); p.flyLift = b.p[i][2]; });
+  D.pieces.forEach((p, i) => { p.e = L(a.p[i][0], b.p[i][0]); p.pre = L(a.p[i][1], b.p[i][1]); p.flyLift = b.p[i][2]; p.clz = L(a.p[i][3], b.p[i][3]); p.hold = L(a.p[i][4], b.p[i][4]); });
   D.sheets.forEach((sh, i) => { sh.cut = L(a.h[i][0], b.h[i][0]); sh.away = L(a.h[i][1], b.h[i][1]); });
   const c = a.c.map((v, i) => L(v, b.c[i]));
   cam.target.set(c[0], c[1], c[2]); cam.yaw = c[3]; cam.pitch = c[4]; cam.dist = c[5];
@@ -1710,7 +1728,7 @@ function disposeDesign(d) {
   for (const p of d.pieces) p.dash.dispose();
 }
 function enterAssembled(d, closed) {
-  for (const p of d.pieces) p.e = 0;
+  for (const p of d.pieces) { p.e = 0; p.clz = 0; p.hold = 0; }
   for (const sh of d.sheets) { sh.cut = 1; sh.away = 1; }
   S.stand = d.display.stand; S.sym = 1; S.baseDash = 0; S.theta = closed ? .03 : d.display.theta;
   // one mat for every card (sized to fit all their pieces), so it stays put when switching styles
