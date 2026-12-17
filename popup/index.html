@@ -1647,17 +1647,31 @@ async function assembleAnim() {
     await tween(.6, k => { for (const p of stack) { p.hold = hov(p) * (1 - k); p.clz = lerp(HALF, 1, smooth(.35, 1, k)); } }, easeIO);
     await tween(.65, k => { for (const p of stack) p.clz = 1 - k; }, easeSoft);
   };
+  // the tree's star is glued onto its stand in the air, and the pair then goes onto the inside sheet together
+  const sHost = D.name === 'tree' ? ps.find(p => p.def.id === 'starmount') : null, sGuest = sHost && ps.find(p => p.def.id === 'star');
+  const SH = 3.2; let hostAt = null;
+  if (sHost) sHost.hold = SH;
+  const hostArrived = sHost && new Promise(res => { hostAt = res; });
   await Promise.all([...aways, ...ps.map((p, i) => wait(i * (ps.length > 14 ? .14 : .2)).then(async () => {
+    if (p === sGuest) await hostArrived;   // the star sets off once the stand is nearly in place in the air
     if (p.def.pleat) await tween(p.pivots.length > 3 ? 1.5 : .8, k => { p.pre = k; }, easeSoft);
     if (i === trigger) closeIn();
     p.flyLift = stack.includes(p) ? 3 + Math.random() * 1.5 : 6 + Math.random() * 4;
     // the last body leaf is still settling onto the stack as the stack starts down, so no time is lost waiting
     let down = null;
     const lastLeaf = stack.length && p === stack[stack.length - 1];
-    await tween(p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : 1.2, k => { p.e = 1 - k; if (lastLeaf && k > .72 && !down) down = glueDown(); }, easeIO);
+    const fd = p.def.pleat ? (stack.includes(p) ? 1.1 : 1.5) : p === sHost || p === sGuest ? 1.0 : 1.2;
+    await tween(fd, k => {
+      p.e = 1 - k;
+      if (lastLeaf && k > .72 && !down) down = glueDown();
+      if (p === sHost && k > .6 && hostAt) { hostAt(); hostAt = null; }
+      // the star is still settling onto the stand as the two start down together
+      if (p === sGuest && k > .7 && !down) down = tween(.55, q => { sHost.hold = SH * (1 - q); }, easeIO);
+    }, easeIO);
     if (down) await down;
   }))]);
   for (const p of stack) { p.clz = 0; p.hold = 0; }
+  if (sHost) sHost.hold = 0;
   for (const p of ps) p.pre = 0;
   // close the card to press everything flat ...
   await tween(1.15, k => { S.theta = lerp(PI, .03, k); S.baseDash = 1 - k; }, easeIO);
