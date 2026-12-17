@@ -807,7 +807,7 @@ function tier(id, role, s, w, h, fringe, yTop) {
   };
   const tabs = [rect(0, 0, w, h), rect(L - w, 0, L, h)];
   return {
-    id, role, panels, fold: c => folds(c.theta), pleat: true,
+    id, role, panels, fold: c => folds(c.theta), pleat: true, printFlip: true,
     mount: { host: 'liner', panel: 0, x: -s, y: yTop, layer: 1, rotZ: PI, crease: ['liner', 1] },
     outline: { outer: ccw(outer), holes: [] }, tabs,
     guides: [rect(-s - w, yTop - h, -s, yTop), rect(s, yTop - h, s + w, yTop)], guideAbs: true, guideLabel: String(+id.replace(/\D/g, '') + 1),
@@ -2094,7 +2094,8 @@ function printTemplates(color, noDownload) {
       }
       const sb = bbox([pd.outline.outer]);
       const iy = pg.h - it.row.y - it.bb.h + (it.side ? 0 : LBL), ix = it.x + (it.side ? 0 : (it.bb.w - sb.w) / 2);
-      const O = p => [p[0] - sb.x0 + ix, p[1] - sb.y0 + iy];
+      // printFlip: turned half round in its own footprint (the tree tiers print with their points facing down)
+      const O = pd.printFlip ? p => [sb.x1 - p[0] + ix, sb.y1 - p[1] + iy] : p => [p[0] - sb.x0 + ix, p[1] - sb.y0 + iy];
       {
         const label = pieceLabel(pd), fs = 7, tw = label.length * fs * .5;
         if (!label) { /* unlabelled: the header names it */ }
