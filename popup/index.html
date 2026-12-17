@@ -128,11 +128,10 @@ canvas.pick{cursor:pointer}
 .veil.gone{opacity:0}
 
 @media (max-width:860px){
-  .styles{top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 64px)}
   .styles button span{display:none}
   .styles button{padding:6px}
   .papers{top:auto;bottom:auto;right:auto;left:0;transform:none;position:fixed;top:max(12px,env(safe-area-inset-top));left:10px;right:10px;width:auto;max-height:34vh;padding:12px}
-  .papers{left:auto;right:max(10px,env(safe-area-inset-right));width:max-content;max-width:calc(100% - 20px)}
+  .papers{left:auto;right:max(10px,env(safe-area-inset-right));width:max-content;max-width:calc(100% - 20px);top:calc(max(16px,env(safe-area-inset-top)) + 66px)}
   .papers h2{font-size:13.5px}
   .papers.shut{transform:translateY(-12px)}
   #openCtl,#openSep{display:none!important}
@@ -1505,8 +1504,8 @@ function viewFor(mode) {
     const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, w = b.x1 - b.x0 + 8, h = b.y1 - b.y0 + 6;
     const desk = innerWidth > 860;
     // usable screen area: clear of the dock (the paper panel only appears on demand)
-    // phones: the free area runs from the top of the screen down to the style buttons above the toolbar
-    const top = desk ? 0 : 14, bottom = desk ? 190 : 158;
+    // phones: the free area runs from below the style buttons at the top down to the toolbar
+    const top = desk ? 0 : 80, bottom = desk ? 190 : 86;
     const uw = innerWidth - (desk ? 140 : 24), uh = innerHeight - top - bottom;
     const pitch = 1.2, fov = camera.fov * PI / 180, k = 2 * Math.tan(fov / 2);
     const ppcm = Math.min(uw / w, uh / (h * Math.sin(pitch)));
