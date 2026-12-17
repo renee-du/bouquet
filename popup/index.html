@@ -1596,13 +1596,22 @@ async function recordTimeline(anim) {
   S.sim = false;
   return { frames, dur: (frames.length - 1) * TL_DT, t: 0, playing: true, design: D };
 }
-function seekTimeline(t) {
-  const tl = S.tl; tl.t = clamp(t, 0, tl.dur);
+function seekTimeline(t) { seekOn(S.tl, t); }
+function seekOn(tl, t) {
+  tl.t = clamp(t, 0, tl.dur);
   const f = tl.t / TL_DT, i = Math.min(tl.frames.length - 2, Math.floor(f));
   applyState(tl.frames[i], tl.frames[i + 1] || tl.frames[i], clamp(f - i, 0, 1));
 }
 function stepTimeline(dt) {
   const tl = S.tl; updatePlayer(); if (!tl || tl.design !== D) return;
+  if (S.rw) {
+    // replaying from the finished card: the paper first comes apart (a little quicker than the full
+    // deconstruct), the bar sliding back to the start, then the build plays
+    const rw = S.rw;
+    if (tl.playing) { seekOn(rw.tl, rw.tl.t + dt * speed * RW_SPEED); if (rw.tl.t >= rw.tl.dur) { S.rw = null; seekTimeline(0); } }
+    if (!S.busy) { S.busy = true; setUI(); }
+    return;
+  }
   if (tl.playing && !tl.dragging) {
     seekTimeline(tl.t + dt * speed);
     if (tl.t >= tl.dur) { tl.playing = false; setPlayIcon(); }
@@ -1622,7 +1631,7 @@ async function runTimeline(anim) {
 async function buildTimeline() {
   if (D._tl) { S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur); setPlayIcon(); return; }
   const v = { t: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
-  await recordTimeline(takeApartAnim);
+  D._de = await recordTimeline(takeApartAnim);   // kept: played (sped up) when replaying from the finished card
   const tl = await recordTimeline(assembleAnim);
   tl.guide = true; tl.playing = false; D._tl = S.tl = tl;
   seekTimeline(tl.dur);
@@ -1683,7 +1692,7 @@ function prewarm(names) {
 }
 async function switchDesign(name) {
   if (S.busy || (D && D.name === name)) return;
-  S.busy = true; S.tl = null; setUI();   // drop the old card's timeline first, so it can't mark the switch finished early
+  S.busy = true; S.tl = null; S.rw = null; setUI();   // drop the old card's timeline first, so it can't mark the switch finished early
   const old = D;
   if (S.mode === 'assembled') {
     const th0 = S.theta;
@@ -1776,6 +1785,7 @@ function setUI() {
 for (const b of document.querySelectorAll('#styles button')) b.onclick = () => {
   // mid-animation: jump the toggle right away, hurry the current animation, then switch
   const tl = S.tl;
+  if (tl && tl.design === D && S.rw) { S.rw = null; tl.t = 0; }
   if (tl && tl.design === D && tl.t < tl.dur) { tl.playing = false; seekTimeline(tl.dur); S.busy = false; setPlayIcon(); setUI(); }
   if (S.busy) { S.pending = b.dataset.style === D.name ? null : b.dataset.style; speed = S.pending ? 7 : 1; if (S.pending && S.tl) { S.tl.playing = true; setPlayIcon(); } setUI(); return; }
   switchDesign(b.dataset.style);
@@ -1813,7 +1823,7 @@ $('playBtn').onclick = togglePlay;
 {
   const r = $('progRange');
   r.addEventListener('pointerdown', () => { if (S.tl) { S.tl.dragging = true; S.tl.wasPlaying = S.tl.playing; } });
-  r.addEventListener('input', () => { if (S.tl) { seekTimeline(r.value / 1000 * S.tl.dur); updatePlayer(); } });
+  r.addEventListener('input', () => { if (S.tl) { if (S.rw) S.rw = null; seekTimeline(r.value / 1000 * S.tl.dur); updatePlayer(); } });
   const up = () => { const tl = S.tl; if (tl && tl.dragging) { tl.dragging = false; tl.playing = tl.wasPlaying && tl.t < tl.dur; setPlayIcon(); } };
   r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up); r.addEventListener('change', up);
 }
@@ -2034,16 +2044,19 @@ function updatePlayer() {
   const tl = S.tl, on = !!tl && tl.design === D && tl.guide;
   const pl = document.getElementById('player');
   if (pl.classList.contains('wait') === on) { pl.classList.toggle('wait', !on); document.getElementById('progRange').disabled = !on; }
-  const v = on ? Math.round(tl.t / tl.dur * 1000) : 1000;
+  const v = !on ? 1000 : S.rw ? Math.round((1 - S.rw.tl.t / S.rw.tl.dur) * 1000) : Math.round(tl.t / tl.dur * 1000);
   if (v !== _progShown) { _progShown = v; const r = document.getElementById('progRange'); r.value = v; r.style.setProperty('--p', v / 10 + '%'); }
 }
 function setPlayIcon() {
   const tl = S.tl, b = document.getElementById('playBtn'), paused = !tl || !tl.playing;
   b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); b.title = paused ? 'Play (space)' : 'Pause (space)';
 }
+const RW_SPEED = 1.7;
 function togglePlay() {
   const tl = S.tl; if (!tl || !tl.guide) return;
-  if (!tl.playing && tl.t >= tl.dur - 1e-6) seekTimeline(0);   // replay from the start
+  if (!tl.playing && !S.rw && tl.t >= tl.dur - 1e-6) {
+    if (D._de) { S.rw = { tl: D._de }; seekOn(D._de, 0); } else seekTimeline(0);   // take it apart first, then build
+  }
   tl.playing = !tl.playing; setPlayIcon();
 }
 function frame(t) {
