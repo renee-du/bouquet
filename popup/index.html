@@ -114,7 +114,7 @@ canvas.pick{cursor:pointer}
 .dl-meta dd{margin:0}
 .dl-go{height:40px;border:0;border-radius:9px;background:#1f7aff;color:#fff;font-size:13.5px;font-weight:500;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:background .15s}
 .dl-go:hover{background:#1468e0}
-.dl-preview{position:fixed;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;background:#fff;border:1px solid rgba(0,0,0,.08);border-radius:14px;padding:12px;
+.dl-preview{position:fixed;left:50%;transform:translateX(-50%);z-index:30;pointer-events:none;background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);border:1px solid var(--line);border-radius:14px;padding:12px;
   box-shadow:0 1px 2px rgba(0,0,0,.06),0 20px 48px -14px rgba(40,25,15,.4);display:flex;gap:10px;max-width:calc(100% - 24px);animation:pvIn .16s ease}
 @keyframes pvIn{from{opacity:0;transform:translateX(-50%) translateY(6px)}to{opacity:1;transform:translateX(-50%)}}
 .dl-preview .pg{width:var(--pw,190px);aspect-ratio:11/8.5;border-radius:4px;background:#f6f3ef;box-shadow:0 0 0 1px rgba(0,0,0,.1),0 2px 6px -3px rgba(0,0,0,.25);overflow:hidden;flex:none}
