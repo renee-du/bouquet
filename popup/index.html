@@ -1485,7 +1485,21 @@ function updateSheets() {
    ===================================================================== */
 const cam = { target: new THREE.Vector3(0, 7, 0), yaw: 0, pitch: .38, dist: 64 };
 const ZOOM_MIN = .3, ZOOM_MAX = 1.8;   // closer than before, so the pieces can be looked at during the build
-let userYaw = 0, userPitch = 0, userZoom = 1, zoomGoal = 1, zoomLag = .1, lastInteract = 0, swayFrom = 0, swayW = 0, swayT = 0;
+let userYaw = 0, userPitch = 0, userZoom = 1, zoomGoal = 1, zoomLag = .1,
+  zoomAt = null;                          // screen point (NDC) to zoom toward: the cursor or the middle of a pinch
+const userPan = new THREE.Vector3(), viewT = new THREE.Vector3(0, 7, 0), PAN_MAX = 45;
+// the point on the plane through the view centre (square to the view) that sits under a screen point
+const panRay = new THREE.Raycaster(), panPlane = new THREE.Plane(), panDir = new THREE.Vector3();
+function underScreen(ndc, out) {
+  panRay.setFromCamera(ndc, camera); camera.getWorldDirection(panDir);
+  panPlane.setFromNormalAndCoplanarPoint(panDir, viewT);
+  return panRay.ray.intersectPlane(panPlane, out);
+}
+// how far down the view can be tilted: the flat sheets view (seen from high above) can be turned down to a low, nearly straight-on angle
+const pitchLo = () => Math.min(-.5, .3 - cam.pitch);
+const clampPan = () => { if (userPan.length() > PAN_MAX) userPan.setLength(PAN_MAX); };
+const zp = new THREE.Vector3();
+let lastInteract = 0, swayFrom = 0, swayW = 0, swayT = 0;
 function viewFor(mode) {
   if (mode === 'exploded') {
     const b = D.bounds, cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2, w = b.x1 - b.x0 + 8, h = b.y1 - b.y0 + 6;
@@ -1514,21 +1528,32 @@ function applyCamera(t) {
   const want = !reduceMotion && still && t - Math.max(lastInteract, swayFrom) > 2500 ? 1 : 0;
   swayW += (want - swayW) * (1 - Math.exp(-sdt / 1.4));
   // zoom glides to where the wheel / pinch asked for instead of jumping a step per event
-  if (zoomGoal !== userZoom) { userZoom += (zoomGoal - userZoom) * (1 - Math.exp(-sdt / zoomLag)); if (Math.abs(zoomGoal - userZoom) < 1e-4) userZoom = zoomGoal; }
+  if (zoomGoal !== userZoom) {
+    const z0 = userZoom;
+    userZoom += (zoomGoal - userZoom) * (1 - Math.exp(-sdt / zoomLag)); if (Math.abs(zoomGoal - userZoom) < 1e-4) userZoom = zoomGoal;
+    const k = userZoom / z0;
+    // zooming in: keep the point under the cursor / fingers where it is on screen (scale the view about it)
+    if (k < 1 && zoomAt && underScreen(zoomAt, zp)) { userPan.addScaledVector(zp.sub(viewT), 1 - k); clampPan(); }
+    // zooming out: drift back to centre, home again by the time the zoom is back to normal
+    else if (k > 1) userPan.multiplyScalar(z0 < 1 ? clamp((1 - userZoom) / (1 - z0), 0, 1) : 0);
+  }
   const yaw = cam.yaw + userYaw + Math.sin(t * .00023) * .06 * swayW;
+  // when the view moves on to a lower base angle, a deep tilt eases back into range rather than getting stuck past it
+  const lo = pitchLo(); if (userPitch < lo) userPitch += (lo - userPitch) * (1 - Math.exp(-sdt / .25));
   const pitch = clamp(cam.pitch + userPitch, .08, 1.48), dist = cam.dist * userZoom;
-  camera.position.set(cam.target.x + Math.sin(yaw) * Math.cos(pitch) * dist, cam.target.y + Math.sin(pitch) * dist, cam.target.z + Math.cos(yaw) * Math.cos(pitch) * dist);
-  camera.lookAt(cam.target);
+  viewT.copy(cam.target).add(userPan);
+  camera.position.set(viewT.x + Math.sin(yaw) * Math.cos(pitch) * dist, viewT.y + Math.sin(pitch) * dist, viewT.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+  camera.lookAt(viewT);
   // the haze only ever fades the far floor: it starts beyond the card however far back the camera is (phones pull back a lot)
   scene.fog.near = Math.max(190, dist + 110); scene.fog.far = scene.fog.near + 230;
 }
 function moveCamera(to, dur) {
   const from = { target: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
-  const uy = userYaw, up = userPitch, uz = zoomGoal;
+  const uy = userYaw, up = userPitch, uz = zoomGoal, upan = userPan.clone();
   return tween(dur, k => {
     cam.target.lerpVectors(from.target, to.target, k);
     cam.yaw = lerp(from.yaw, to.yaw, k); cam.pitch = lerp(from.pitch, to.pitch, k); cam.dist = lerp(from.dist, to.dist, k);
-    userYaw = lerp(uy, 0, k); userPitch = lerp(up, 0, k); userZoom = zoomGoal = lerp(uz, 1, k);
+    userYaw = lerp(uy, 0, k); userPitch = lerp(up, 0, k); userZoom = zoomGoal = lerp(uz, 1, k); userPan.copy(upan).multiplyScalar(1 - k);
   }, easeIO);
 }
 (() => {
@@ -1546,8 +1571,11 @@ function moveCamera(to, dur) {
   // touch: two fingers pinch to zoom (any time, also while the build is playing); one finger turns the view
   const touches = new Map(); let pinch = null;
   const spread = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  const toNdc = (x, y) => { const r = canvas.getBoundingClientRect(); return new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); };
+  const mid = () => { const [a, b] = [...touches.values()]; return toNdc((a.x + b.x) / 2, (a.y + b.y) / 2); };
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3();
   canvas.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = { d: spread(), z: zoomGoal }; drag = null; down = null; } }
+    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { pinch = { d: spread(), z: zoomGoal, m: mid() }; zoomAt = pinch.m; drag = null; down = null; } }
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     lastInteract = performance.now();
     if (pinch) return;
@@ -1556,10 +1584,15 @@ function moveCamera(to, dur) {
   const lift = e => { if (touches.delete(e.pointerId) && touches.size < 2 && pinch) { pinch = null; const t = [...touches.values()][0]; drag = t ? { ...t } : null; } };
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (pinch) { if (touches.size === 2) { zoomGoal = clamp(pinch.z * pinch.d / Math.max(20, spread()), ZOOM_MIN, ZOOM_MAX); zoomLag = .05; lastInteract = performance.now(); } return; }
+    if (pinch) { if (touches.size === 2) {
+      zoomGoal = clamp(pinch.z * pinch.d / Math.max(20, spread()), ZOOM_MIN, ZOOM_MAX); zoomLag = .05;
+      // both fingers sliding together drags the view along with them
+      const m = mid();
+      if (underScreen(pinch.m, pa) && underScreen(m, pb)) { userPan.add(pa.sub(pb)); clampPan(); }
+      pinch.m = m; zoomAt = m; lastInteract = performance.now(); } return; }
     if (!drag) { if (e.pointerType === 'mouse') { hoverRole = pick(e); canvas.classList.toggle('pick', !!hoverRole); } return; }
     userYaw -= (e.clientX - drag.x) * .005; userPitch += (e.clientY - drag.y) * .004;
-    userYaw = clamp(userYaw, -1.3, 1.3); userPitch = clamp(userPitch, -.5, .9);
+    userYaw = clamp(userYaw, -1.3, 1.3); userPitch = clamp(userPitch, pitchLo(), .9);
     drag = { x: e.clientX, y: e.clientY }; lastInteract = performance.now();
   });
   const end = () => { drag = null; canvas.classList.remove('drag'); };
@@ -1576,7 +1609,7 @@ function moveCamera(to, dur) {
     // lines/pages → pixels; a trackpad pinch arrives as ctrl+wheel with small deltas, so it gets more weight
     const px = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
     const step = clamp(px * (e.ctrlKey ? .01 : .0015), -.35, .35);
-    zoomGoal = clamp(zoomGoal * Math.exp(step), ZOOM_MIN, ZOOM_MAX); zoomLag = e.ctrlKey ? .05 : .12;
+    zoomGoal = clamp(zoomGoal * Math.exp(step), ZOOM_MIN, ZOOM_MAX); zoomLag = e.ctrlKey ? .05 : .12; zoomAt = toNdc(e.clientX, e.clientY);
     lastInteract = performance.now();
   }, { passive: false });
 })();
@@ -2343,7 +2376,7 @@ requestAnimationFrame(frame);
   window.__ready = true;
   prewarm(Object.keys(DESIGNS).filter(n => n !== D.name));
 })();
-window.__S = S; window.__dbg = { getDesign, camPos: () => camera.position.toArray().concat(camera.quaternion.toArray()).map(v => +v.toFixed(4)), camState: () => [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist, S.theta].map(v => +v.toFixed(3)), get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = zoomGoal = z; } };
+window.__S = S; window.__dbg = { getDesign, camPos: () => camera.position.toArray().concat(camera.quaternion.toArray()).map(v => +v.toFixed(4)), camState: () => [cam.target.x, cam.target.y, cam.target.z, cam.yaw, cam.pitch, cam.dist, S.theta].map(v => +v.toFixed(3)), get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = zoomGoal = z; userPan.set(0, 0, 0); } };
 </script>
 </body>
 </html>
