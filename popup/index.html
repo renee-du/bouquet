@@ -1956,7 +1956,7 @@ function printTemplates(color) {
     // header: the parts on this page, named as in the tool, and a key of only the marks used here
     const parts = [...new Set(pg.items.map(it => D.roles[it.roleKey].name))];
     c += `BT /F1 9 Tf 0.4 0.37 0.34 rg ${M + 4} ${612 - M - 14} Td (${pdfText(parts.join(' - '))}) Tj ET\n`;
-    const glueOn = p2 => p2.def.mount && !p2.def.noGuides && (p2.def.guides || p2.def.panels.length <= 2);
+    const glueOn = p2 => p2.def.mount && !p2.def.noGuides && !(color && p2.def.role === 'stars') && (p2.def.guides || p2.def.panels.length <= 2);   // colour prints leave the stars' spots unmarked
     const hasGlue = pg.items.some(it => D.pieces.some(p2 => p2.def.mount && p2.def.mount.host === it.pd.id && glueOn(p2)));
     const hasFold = pg.items.some(it => !it.pd.noFolds && (it.pd.panels.some(pn => pn._crease) || (it.pd.extraCreases || []).length));
     const keys = [['cut', '0.12 0.1 0.08 RG 0.5 w [] 0 d']];
