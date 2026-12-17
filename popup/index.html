@@ -1534,8 +1534,9 @@ function applyCamera(t) {
     const k = userZoom / z0;
     // zooming in: keep the point under the cursor / fingers where it is on screen (scale the view about it)
     if (k < 1 && zoomAt && underScreen(zoomAt, zp)) { userPan.addScaledVector(zp.sub(viewT), 1 - k); clampPan(); }
-    // zooming out: drift back to centre, home again by the time the zoom is back to normal
-    else if (k > 1) userPan.multiplyScalar(z0 < 1 ? clamp((1 - userZoom) / (1 - z0), 0, 1) : 0);
+    // zooming out: drift back to centre in step with the zoom, home by normal zoom (or by the far limit when
+    // already past normal), so the zoom-out retraces the zoom-in and never jumps
+    else if (k > 1) { const home = z0 < 1 - 1e-3 ? 1 : ZOOM_MAX; userPan.multiplyScalar(clamp((home - userZoom) / Math.max(1e-3, home - z0), 0, 1)); }
   }
   const yaw = cam.yaw + userYaw + Math.sin(t * .00023) * .06 * swayW;
   // when the view moves on to a lower base angle, a deep tilt eases back into range rather than getting stuck past it
@@ -1581,7 +1582,7 @@ function moveCamera(to, dur) {
     if (pinch) return;
     down = { x: e.clientX, y: e.clientY }; drag = { x: e.clientX, y: e.clientY }; canvas.classList.add('drag'); hideHint();
   });
-  const lift = e => { if (touches.delete(e.pointerId) && touches.size < 2 && pinch) { pinch = null; const t = [...touches.values()][0]; drag = t ? { ...t } : null; } };
+  const lift = e => { if (touches.delete(e.pointerId) && touches.size < 2 && pinch) { pinch = null; drag = null; } };   // the finger left behind after a pinch doesn't turn the view
   canvas.addEventListener('pointermove', e => {
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pinch) { if (touches.size === 2) {
