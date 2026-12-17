@@ -168,7 +168,7 @@ canvas.pick{cursor:pointer}
 <div class="pop" id="printPop" role="dialog" aria-labelledby="dlTitle" hidden>
   <div class="dl-head"><h3 id="dlTitle">Download PDF</h3><button class="x" id="dlClose" aria-label="Close" title="Close"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
   <div class="dl-opts" role="radiogroup" aria-label="Template style">
-    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print, then trace or cut onto your card stock</small></span></label>
+    <label class="dl-opt"><input type="radio" name="dlkind" value="outline" checked><svg viewBox="0 0 28 28" aria-hidden="true"><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="#fff" stroke="#3a322c" stroke-width="1.2" stroke-dasharray="2.2 1.6"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="none" stroke="#3a322c" stroke-width="1.2" stroke-linejoin="round"/></svg><span><b>Outlines only</b><small>Print, then trace or cut onto card stock</small></span></label>
     <label class="dl-opt"><input type="radio" name="dlkind" value="color"><svg viewBox="0 0 28 28" aria-hidden="true"><defs><pattern id="ic-st" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f1e7d2"/><rect width="1.8" height="4" fill="#9b2232"/></pattern></defs><rect x="3.5" y="5.5" width="21" height="17" rx="1.5" fill="url(#ic-st)" stroke="#3a322c" stroke-width="1.2"/><path d="M14 9.5l1.7 3.4 3.8.5-2.7 2.6.6 3.7-3.4-1.8-3.4 1.8.6-3.7-2.7-2.6 3.8-.5z" fill="#d9a83c" stroke="#3a322c" stroke-width="1" stroke-linejoin="round"/></svg><span><b>Full colour</b><small>Print on plain white paper</small></span></label>
   </div>
   <dl class="dl-meta"><div><dt>Pages</dt><dd id="dlPages">–</dd></div></dl>
@@ -1494,6 +1494,13 @@ const tweens = new Set();
 let speed = 1;
 function tween(dur, fn, ease = easeIO) { return new Promise(res => { const tw = { t: 0, dur: dur * (reduceMotion ? .35 : 1), fn, ease, res }; tweens.add(tw); }); }
 const wait = d => tween(d, () => { });
+// jump every running animation to its end, including the ones they chain on afterwards
+async function finishTweens() {
+  for (let n = 0; n < 60 && tweens.size; n++) {
+    for (const tw of [...tweens]) { tweens.delete(tw); tw.fn(tw.ease(1), 1); tw.res(); }
+    for (let i = 0; i < 16; i++) await Promise.resolve();
+  }
+}
 function stepTweens(dt, raw) {
   for (const tw of [...tweens]) {
     tw.t += raw ? dt : dt * speed; const k = Math.min(1, tw.t / tw.dur);
@@ -1530,7 +1537,9 @@ async function assembleAnim() {
   const aways = [];
   await Promise.all(order.map((sh, i) => wait(i * .2).then(async () => {
     const len = sh.path.length * .09;
-    await tween(clamp(.7 + len * .012, 1.0, 2.2), k => { sh.cut = k; }, easeSoft);
+    // snowflakes have long, fiddly outlines; the blade whips round those quickly rather than lingering
+    const flakes = sh.items.every(i => i.pd.role === 'flakes');
+    await tween(flakes ? .9 : clamp(.7 + len * .012, 1.0, 2.2), k => { sh.cut = k; }, flakes ? easeIO : easeSoft);
     aways.push(tween(1.0, k => { sh.away = k; }, t => t));   // scraps fly off while the next step begins
   })));
   // pieces lift, fold and glue themselves on, in the order you'd build it;
@@ -1616,6 +1625,7 @@ function stepTimeline(dt) {
     seekTimeline(tl.t + dt * speed);
     if (tl.t >= tl.dur) { tl.playing = false; setPlayIcon(); }
   }
+  if (S.arriving) return;   // a card sliding in / opening is still busy, whatever the bar shows
   const atEnd = tl.t >= tl.dur - 1e-6;
   if (S.busy === atEnd) { S.busy = !atEnd; setUI(); }   // the card is usable again once the timeline reaches its end
 }
@@ -1628,14 +1638,23 @@ async function runTimeline(anim) {
 // The build timeline, from flat sheets of paper to the finished card. It's recorded once per design
 // (taking the card apart off-screen first, then building it back) and shown parked at its end, so the
 // card looks finished and the progress bar is ready to drag back through the steps or play from the start.
-async function buildTimeline() {
-  if (D._tl) { S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur); setPlayIcon(); return; }
-  const v = { t: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist };
+// record the current design's take-apart and build once (instantly, off screen), leaving the card
+// closed and the view untouched, so it can be done before the card is even shown
+async function recordTimelines() {
+  if (D._tl) return;
+  const v = { t: cam.target.clone(), yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }, busy = S.busy;
   D._de = await recordTimeline(takeApartAnim);   // kept: played (sped up) when replaying from the finished card
   const tl = await recordTimeline(assembleAnim);
-  tl.guide = true; tl.playing = false; D._tl = S.tl = tl;
-  seekTimeline(tl.dur);
-  cam.target.copy(v.t); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;   // stay exactly where the view was
+  tl.guide = true; tl.playing = false; D._tl = tl;
+  cam.target.copy(v.t); cam.yaw = v.yaw; cam.pitch = v.pitch; cam.dist = v.dist;
+  S.mode = 'assembled'; S.apart = false; S.busy = busy;   // the recorded animations toggle busy; keep the caller's
+  for (const p of D.pieces) p.pre = 0;
+  enterAssembled(D, true);
+}
+async function buildTimeline() {
+  await recordTimelines();
+  // if the bar was already used while the card was arriving, leave it where it was put
+  if (!(S.tl === D._tl && S.tl.engaged)) { S.tl = D._tl; S.tl.playing = false; seekTimeline(S.tl.dur); }
   S.mode = 'assembled'; S.apart = false; S.busy = false; setPlayIcon(); setUI();
 }
 const takeApart = () => runTimeline(takeApartAnim);
@@ -1668,8 +1687,8 @@ function enterAssembled(d, closed) {
   for (const p of d.pieces) p.e = 0;
   for (const sh of d.sheets) { sh.cut = 1; sh.away = 1; }
   S.stand = d.display.stand; S.sym = 1; S.baseDash = 0; S.theta = closed ? .03 : d.display.theta;
-  const b = d.bounds;
-  buildMat(Math.max(b.x1 - b.x0 + 4.5, 40), Math.max(b.y1 - b.y0 + 4.5, 30), PLIE.x + (b.x0 + b.x1) / 2, PLIE.z - (b.y0 + b.y1) / 2);
+  // one mat for every card (sized to fit all their pieces), so it stays put when switching styles
+  if (!matMesh) buildMat(96, 30, PLIE.x, PLIE.z - 8);
 }
 // designs are built once and cached; the others are prepared quietly after the intro
 const designCache = {};
@@ -1696,16 +1715,24 @@ async function switchDesign(name) {
   const old = D;
   if (S.mode === 'assembled') {
     const th0 = S.theta;
-    await Promise.all([tween(.7, k => { S.theta = lerp(th0, .03, k); }, easeIO), wait(.35).then(() => tween(.6, k => { old.root.position.x = -easeIn(k) * 70; }, t => t))]);
+    await tween(.55, k => { S.theta = lerp(th0, .03, k); }, easeIO);
   }
-  old.root.visible = false;   // kept, so coming back is instant (and remembers your papers)
-  D = getDesign(name); S.mode = 'assembled'; S.apart = false; setUI();
+  // the new card is ready (and its build recorded) before it slides in, while the old one is still on screen
+  D = getDesign(name); S.mode = 'assembled'; S.apart = false;
+  await recordTimelines();
   for (const p of D.pieces) p.pre = 0;
-  enterAssembled(D, true); renderRoles();
-  D.root.position.x = 70; D.root.visible = true;
-  await Promise.all([tween(.8, k => { D.root.position.x = 70 * (1 - k); }, easeOut), moveCamera(viewFor('assembled'), 1.0), wait(.3).then(() => openCard(D.display.theta, 1.7))]);
+  enterAssembled(D, true); renderRoles(); setUI();
+  S.tl = D._tl; S.tl.playing = false; S.tl.t = S.tl.dur; S.tl.engaged = false; S.arriving = true; setPlayIcon();   // the bar is live as soon as the new card arrives
+  D.root.position.x = 72; D.root.visible = true;
+  // the two cards pass each other: the old one leaves as the new one comes in, so one is always on screen
+  await Promise.all([
+    tween(.75, k => { old.root.position.x = -easeIn(k) * 72; }, t => t).then(() => { old.root.visible = false; old.root.position.x = 0; }),   // kept, so coming back is instant (and remembers your papers)
+    wait(.12).then(() => tween(.85, k => { D.root.position.x = 72 * (1 - k); }, easeOut)),
+    moveCamera(viewFor('assembled'), 1.0),
+    wait(.55).then(() => openCard(D.display.theta, 1.5)),
+  ]);
+  S.arriving = false;
   await buildTimeline();
-  S.busy = false; setUI();
 }
 
 /* =====================================================================
@@ -1822,7 +1849,7 @@ function hideHint() {}
 $('playBtn').onclick = togglePlay;
 {
   const r = $('progRange');
-  r.addEventListener('pointerdown', () => { if (S.tl) { S.tl.dragging = true; S.tl.wasPlaying = S.tl.playing; } });
+  r.addEventListener('pointerdown', () => { if (S.tl) { engagePlayer(); S.tl.dragging = true; S.tl.wasPlaying = S.tl.playing; } });
   r.addEventListener('input', () => { if (S.tl) { if (S.rw) S.rw = null; seekTimeline(r.value / 1000 * S.tl.dur); updatePlayer(); } });
   const up = () => { const tl = S.tl; if (tl && tl.dragging) { tl.dragging = false; tl.playing = tl.wasPlaying && tl.t < tl.dur; setPlayIcon(); } };
   r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up); r.addEventListener('change', up);
@@ -2058,8 +2085,13 @@ function setPlayIcon() {
   b.classList.toggle('paused', paused); b.setAttribute('aria-label', paused ? 'Play' : 'Pause'); b.title = paused ? 'Play (space)' : 'Pause (space)';
 }
 const RW_SPEED = 1.7;
-function togglePlay() {
+async function engagePlayer() {
+  const tl = S.tl; if (!tl) return;
+  if (S.arriving) { tl.engaged = true; await finishTweens(); }
+}
+async function togglePlay() {
   const tl = S.tl; if (!tl || !tl.guide) return;
+  await engagePlayer();
   if (!tl.playing && !S.rw && tl.t >= tl.dur - 1e-6) {
     if (D._de) { S.rw = { tl: D._de }; seekOn(D._de, 0); } else seekTimeline(0);   // take it apart first, then build
   }
@@ -2082,15 +2114,18 @@ renderRoles(); setUI();
 requestAnimationFrame(frame);
 (async () => {
   S.busy = true; setUI();
-  await wait(.3);
+  await recordTimelines();
+  S.tl = D._tl; S.tl.playing = false; S.tl.t = S.tl.dur; S.tl.engaged = false; S.arriving = true; setPlayIcon(); setUI();
+  await wait(.1);
   $('veil').classList.add('gone');
-  await Promise.all([moveCamera(viewFor('assembled'), 2.6), wait(.5).then(() => openCard(D.display.theta, 2.2))]);
+  await Promise.all([moveCamera(viewFor('assembled'), 1.7), wait(.25).then(() => openCard(D.display.theta, 1.5))]);
+  S.arriving = false;
   await buildTimeline();
   S.busy = false; setUI();
   window.__ready = true;
   prewarm(Object.keys(DESIGNS).filter(n => n !== D.name));
 })();
-window.__S = S; window.__dbg = { get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = z; } };
+window.__S = S; window.__dbg = { getDesign,  get D() { return D; }, takeApart, assemble, switchDesign, tweens, setSpeed: v => speed = v, print: c => printTemplates(c), cam: (y, p, z) => { userYaw = y; userPitch = p; userZoom = z; } };
 </script>
 </body>
 </html>
