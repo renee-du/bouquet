@@ -1794,7 +1794,7 @@ $('openRange').oninput = e => {
   if (S.busy || S.mode !== 'assembled') return;
   const v = e.target.value / 100; S.theta = lerp(.03, D.display.theta, easeSoft(v)); lastInteract = performance.now();
 };
-$('printBtn').onclick = e => { e.stopPropagation(); $('dlPages').textContent = D.sheets.length + (D.sheets.length === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
+$('printBtn').onclick = e => { e.stopPropagation(); const np = pdfLayout().length; $('dlPages').textContent = np + (np === 1 ? ' page' : ' pages'); $('printPop').hidden = !$('printPop').hidden; };
 document.addEventListener('click', e => { if (!$('printPop').contains(e.target)) $('printPop').hidden = true; });
 $('dlClose').onclick = () => { $('printPop').hidden = true; };
 $('dlGo').onclick = () => { $('printPop').hidden = true; printTemplates(document.querySelector('input[name=dlkind]:checked').value === 'color'); };
@@ -1872,9 +1872,8 @@ function pieceLabel(pd) {
   if (stem === 'tier') return `Tier ${n + 1}`;
   return '';
 }
-function printTemplates(color) {
-  const images = [], imgFor = {};
-  const pages = [];
+// where every piece goes on the printed pages (the same for outline and colour prints)
+function pdfLayout() {
   const M = 16, HEAD = 30;
   // pack every piece onto as few pages as possible
   const PW = (792 - 2 * M) / PT, PH = (612 - 2 * M - HEAD) / PT, G = .6, LBL = .5;
@@ -1947,6 +1946,13 @@ function printTemplates(color) {
       }
     }
   }
+  return layout;
+}
+function printTemplates(color) {
+  const images = [], imgFor = {};
+  const pages = [];
+  const M = 16, HEAD = 30;
+  const LBL = .5, layout = pdfLayout();
   layout.forEach(pg => {
     // content sits under the header, centred across the page; rows run top to bottom
     const ox = (792 - pg.w * PT) / 2, top = 612 - M - HEAD;
