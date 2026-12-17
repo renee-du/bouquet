@@ -617,7 +617,7 @@ function plainLiner(role, inset) {
     panels: [{ poly: rect(-w, 0, 0, h) }, { poly: rect(0, 0, w, h), parent: 0, hinge: 0 }],
     fold: c => [0, c.crease],
     mount: { host: 'base', panel: 0, x: 0, y: inset, layer: 1, crease: ['base', 1] },
-    outline: { outer: rect(-w, 0, w, h), holes: [] }, w, h,
+    outline: { outer: rect(-w, 0, w, h), holes: [] }, w, h, noGuides: true,   // lining a card up needs no marks
   };
 }
 // hand-drawn string lights swagged across the inside sheet behind the tree
@@ -905,11 +905,6 @@ const DESIGNS = {
     liner.slits.push([[-boxes[2].d, boxes[2].y1], [boxes[2].d, boxes[2].y1]]);
     // the strip's far fold (where it meets the right-hand page) isn't a hinge of the panel tree, so print it explicitly
     liner.extraCreases = boxes.map(b => ({ a: [b.d, b.y0], b: [b.d, b.y1], mountain: false, panel: 1 }));
-    // glue marks: the sheet's outline, and a line around the gift strips (glue goes between the two, never behind the strips)
-    const gm = .15, around = [];
-    boxes.forEach((b, i) => around.push([b.d + gm, i ? b.y0 : b.y0 - gm], [b.d + gm, i === boxes.length - 1 ? b.y1 + gm : b.y1]));
-    for (let i = boxes.length - 1; i >= 0; i--) { const b = boxes[i]; around.push([-b.d - gm, i === boxes.length - 1 ? b.y1 + gm : b.y1], [-b.d - gm, i ? b.y0 : b.y0 - gm]); }
-    liner.guides = [liner.outline.outer, around];
     const pieces = [basePiece('card'), liner];
     boxes.forEach((b, i) => {
       const A = 2 + i * 2, B = A + 1, m = .15, bh = b.y1 - b.y0 - 2 * m;
@@ -926,14 +921,9 @@ const DESIGNS = {
       pieces.push(vfold('bow', 'ribbon', bp, { host: 'wrap2', panel: 0, x: 0, y: by, layer: 2, crease: ['wrap2', 1] }, { guides: [clipY(bp, bh - by - .02)] }));
     }
     [[-8.1, 11.6, 1.35, 0], [-9.0, 6.6, .95, 1], [-9.6, 2.2, 1.1, 0], [8.3, 12.0, 1.2, 1], [9.1, 7.0, 1.0, 0], [9.6, 2.3, 1.2, 1]].forEach(([x, y, R], i) => {
-      pieces.push(flat('star' + i, 'stars', star(0, 0, R, R * .45, 5, PI / 2 + (i - 2.5) * .12), { host: 'liner', panel: x < 0 ? 0 : 1, x: x + (x < 0 ? inset : -inset) * 0, y: y - inset, layer: 1 }, [], { guideLabel: String(i + 1) }));
+      pieces.push(flat('star' + i, 'stars', star(0, 0, R, R * .45, 5, PI / 2 + (i - 2.5) * .12), { host: 'liner', panel: x < 0 ? 0 : 1, x: x + (x < 0 ? inset : -inset) * 0, y: y - inset, layer: 1 }));
     });
-    return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
-      'Use card stock (160-220 gsm) for the card and the inside sheet. Score every fold line before folding.',
-      'Glue the ribbons onto the flat gift wraps and the bow onto the top gift (glue only inside its mark). Cut the slits in the inside sheet.',
-      'While the sheet is still flat, glue each wrap onto its strip, fold ticks on the spine. Then fold the strips forward so the gifts pop out.',
-      'Glue the inside sheet into the card, putting glue only between its outline and the line around the gift strips.',
-    ] };
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
   },
 
   tree: () => {
@@ -956,12 +946,8 @@ const DESIGNS = {
     // the star is narrower than the stand's faces, so its points never reach the stand's tabs or the inside sheet,
     // and it sits high enough to clear the top tier as the card closes
     pieces.push(prism('starmount', 'stand', 1.2, .6, 1.2, { host: 'liner', panel: 0, x: 0, y: 13.2, layer: 1, crease: ['liner', 1] }));
-    { const sp = star(0, 0, 1.05, .45); pieces.push(vfold('star', 'star', sp, { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { guides: [clipY(sp, 1.2 - .85 - .05)] })); }   // glue only the part on the stand
-    return { roles, pieces, display: { stand: 1, theta: PI / 2 }, tips: [
-      'Card stock for the card, inside sheet and trunk. Thin solid-colour paper (80-100 gsm) for the tiers, stand and star: both sides of the tiers show, and the card still closes flat.',
-      'Glue the inside sheet into the card and the trunk over the spine. Pleat each tier along its folds and glue its end tabs on the matching numbered spots, points down, from tier 1 up.',
-      'Glue the star stand over the spine above tier 6, then fold the star and glue it over the stand\'s ridge.',
-    ] };
+    pieces.push(vfold('star', 'star', star(0, 0, 1.05, .45), { host: 'starmount', panel: 1, x: 0, y: .85, layer: 1, crease: ['starmount', 2] }, { noGuides: true }));
+    return { roles, pieces, display: { stand: 1, theta: PI / 2 } };
   },
 
   snowman: () => {
@@ -990,7 +976,6 @@ const DESIGNS = {
     for (let k = 1; k < 56; k++) { const a = PI - t1 + (PI + 2 * t1) * k / 56; body.push([Math.cos(a) * r1, c1 + Math.sin(a) * r1]); }
     const n = 5;
     for (let i = 0; i < n; i++) pieces.push(leaf('body' + i, 'body', ccw(body), i, n, 2));
-    pieces.find(q => q.id === 'ground').alsoGuides = [ccw(body)];   // the bank covers the bottom of the body's outline on the card
     const hy = c2 + r2 + 1.8, hr = 1.6;   // head and scarf sit just above the body's fan, never across it
     pieces.push(vfold('head', 'body', circle(0, 0, hr), { host: 'base', panel: 0, x: 0, y: hy, layer: 1, crease: ['base', 1] }, {
       decals: [[0, -.52, .38, .12, inkMat], [1, .52, .38, .12, inkMat], [0, -.98, -.22, .26, blushMat], [1, .98, -.22, .26, blushMat],
@@ -1021,11 +1006,9 @@ const DESIGNS = {
       dots.push([x, y]);
     }
     pieces[0].decals = dots.map(([x, y]) => [x < 0 ? 0 : 1, x, y, .05 + r() * .045, gelMat]);
-    return { roles, pieces, display: { stand: 1, theta: PI * .68 }, tips: [
-      'Glue the snowbank on first. Fold each body piece in half; glue body 1\'s left half on the left outline with its fold on the spine.',
-      'Glue the right half of each body piece to the left half of the next, folds lined up. Put glue on body 5\'s right half, close the card and press.',
-      'Add the head, hat (with its band), scarf, nose, arms and snowflakes. Draw the face and a few white snow dots with a gel pen.',
-    ] };
+    // the printout stays bare: no glue marks, and pieces lying flat across the spine just bend with the card
+    for (const q of pieces) { q.noGuides = true; if (['ground', 'head', 'hat', 'band', 'scarf'].includes(q.id)) q.noFolds = true; }
+    return { roles, pieces, display: { stand: 1, theta: PI * .68 } };
   },
 };
 
@@ -1870,22 +1853,14 @@ function makePDF(pages, images) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 const pdfText = t => t.replace(/[\\()]/g, m => '\\' + m).replace(/[^\x20-\x7e]/g, '-');
-// a short, specific name for each printed piece
-function pieceLabel(pd, roleKey) {
+function pieceLabel(pd) {
+  // short and only where it matters: which gift a wrap or ribbon belongs to, and which tier is which
   const id = pd.id, stem = id.replace(/\d+$/, ''), n = +(id.match(/\d+$/) || [0])[0];
-  const count = D.pieces.filter(p => p.def.id.replace(/\d+$/, '') === stem).length;
   const gift = i => (D.roles['box' + (i + 1)] || {}).name || 'Gift';
-  const fixed = { base: 'Card', liner: 'Inside sheet', head: 'Snowman head', hat: 'Hat', band: 'Hat band', scarf: 'Scarf', nose: 'Carrot nose',
-    ground: 'Snowbank', trunk: 'Trunk', starmount: 'Star stand', bow: 'Bow', twigL: 'Left arm', twigR: 'Right arm' };
-  if (fixed[id]) return fixed[id];
   if (stem === 'wrap') return gift(n);
-  if (stem === 'ribA') return `${gift(n)} ribbon (left face)`;
-  if (stem === 'ribB') return `${gift(n)} ribbon (right face)`;
-  if (stem === 'tier') return `Tree tier ${n + 1}${n === 0 ? ' (bottom)' : n === count - 1 ? ' (top)' : ''}, points down`;
-  if (stem === 'body') return `Snowman body ${n + 1} of ${count}`;
-  if (stem === 'flake') return `Snowflake ${n + 1} of ${count}`;
-  if (stem === 'star') return count > 1 ? `Star ${n + 1} of ${count}` : 'Star';
-  return D.roles[roleKey].name;
+  if (stem === 'ribA' || stem === 'ribB') return `${gift(n)} ribbon`;
+  if (stem === 'tier') return `Tier ${n + 1}`;
+  return '';
 }
 function printTemplates(color) {
   const images = [], imgFor = {};
@@ -1896,7 +1871,7 @@ function printTemplates(color) {
   const groups = {};
   for (const sh of D.sheets) for (const it of sh.items) {
     const key = it.pd.isBase ? 'card' : 'all';   // the card itself always gets a page of its own
-    const bb = bbox([it.pd.outline.outer]), lw = pieceLabel(it.pd, sh.role).length * 7 * .5 / PT + .2;
+    const bb = bbox([it.pd.outline.outer]), lw = pieceLabel(it.pd).length * 7 * .5 / PT + .2;
     // room for the label: underneath, or running up the side of a thin piece
     const side = lw > bb.w && bb.w < 1.2 && bb.h >= lw;
     (groups[key] = groups[key] || []).push({ pd: it.pd, roleKey: sh.role, side, bb: side ? { ...bb, x1: bb.x1 + LBL - .1, w: bb.w + LBL - .1 } : { ...bb, w: Math.max(bb.w, lw), x1: bb.x0 + Math.max(bb.w, lw), h: bb.h + LBL } });
@@ -1968,26 +1943,17 @@ function printTemplates(color) {
     const X = u => pdfNum(ox + u * PT), Y = v => pdfNum(top - (pg.h - v) * PT);
     const path = (pts, close = true) => pts.map((p, i) => `${X(p[0])} ${Y(p[1])} ${i ? 'l' : 'm'}`).join('\n') + (close ? '\nh' : '');
     let c = '';
-    // header: page number and the key; every piece is labelled underneath
-    c += `BT /F1 9 Tf 0.45 0.42 0.4 rg ${M + 4} ${612 - M - 14} Td (${pdfText(`Page ${pages.length + 1} of ${layout.length}`)}) Tj ET\n`;
-    const kx = 792 - M - 250, ky = 612 - M - 14;
-    c += `0.12 0.1 0.08 RG 0.5 w [] 0 d ${kx} ${ky} m ${kx + 22} ${ky} l S BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (cut) Tj ET\n`;
-    c += `0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d ${kx + 52} ${ky} m ${kx + 74} ${ky} l S BT /F1 8.5 Tf ${kx + 79} ${ky - 3} Td (fold) Tj ET\n`;
-    c += `0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d ${kx + 104} ${ky} m ${kx + 126} ${ky} l S 0 J BT /F1 8.5 Tf ${kx + 131} ${ky - 3} Td (glue) Tj ET\n`;
-    const usesTabs = pg.items.some(it => (it.pd.tabs || []).length);
-    let kx2 = kx + 158;
-    if (usesTabs && !color) c += `q 0.9 0.9 0.9 rg 0.6 0.6 0.6 RG 0.4 w [] 0 d ${kx2} ${ky - 3} 14 6 re B Q BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx2 + 19} ${ky - 3} Td (${pdfText('tab: glue its back')}) Tj ET\n`;
-    {   // a 5 cm bar, so a print scaled to fit the page is caught before cutting
-      const rx = M + 80, rl = 5 * PT;
-      c += `0.3 0.28 0.26 RG 0.5 w [] 0 d ${rx} ${ky} m ${pdfNum(rx + rl)} ${ky} l S`;
-      for (let k = 0; k <= 5; k++) c += ` ${pdfNum(rx + k * PT)} ${ky - (k % 5 ? 2 : 3.5)} m ${pdfNum(rx + k * PT)} ${ky + (k % 5 ? 2 : 3.5)} l S`;
-      c += ` BT /F1 8 Tf 0.45 0.42 0.4 rg ${pdfNum(rx + rl + 6)} ${ky - 3} Td (${pdfText('5 cm: print at 100%')}) Tj ET\n`;
-    }
-    if (pg.items.some(it => it.pd.isBase) && D.def.tips) {
-      // a few words of how-to under the card
-      const tips = color ? [...D.def.tips, 'Colour version: the outside of the card prints white, so print the card on coloured card stock for a coloured cover.'] : D.def.tips;
-      tips.forEach((t, i) => { c += `BT /F1 7.5 Tf 0.35 0.32 0.3 rg ${M + 4} ${pdfNum(M + 4 + (tips.length - 1 - i) * 10)} Td (${pdfText(t)}) Tj ET\n`; });
-    }
+    // header: the parts on this page, named as in the tool, and a key of only the marks used here
+    const parts = [...new Set(pg.items.map(it => D.roles[it.roleKey].name))];
+    c += `BT /F1 9 Tf 0.4 0.37 0.34 rg ${M + 4} ${612 - M - 14} Td (${pdfText(parts.join(' - '))}) Tj ET\n`;
+    const glueOn = p2 => p2.def.mount && !p2.def.noGuides && (p2.def.guides || p2.def.panels.length <= 2);
+    const hasGlue = pg.items.some(it => D.pieces.some(p2 => p2.def.mount && p2.def.mount.host === it.pd.id && glueOn(p2)));
+    const hasFold = pg.items.some(it => !it.pd.noFolds && (it.pd.panels.some(pn => pn._crease) || (it.pd.extraCreases || []).length));
+    const keys = [['cut', '0.12 0.1 0.08 RG 0.5 w [] 0 d']];
+    if (hasFold) keys.push(['fold', '0.25 0.22 0.2 RG 0.5 w [3.5 2] 0 d']);
+    if (hasGlue) keys.push(['glue', '0.55 0.55 0.55 RG 0.5 w 1 J [0.1 2.2] 0 d']);
+    { let kx = 792 - M - 4 - keys.length * 52; const ky = 612 - M - 14;
+      for (const [t, st] of keys) { c += `${st} ${kx} ${ky} m ${kx + 22} ${ky} l S 0 J BT /F1 8.5 Tf 0.3 0.28 0.26 rg ${kx + 27} ${ky - 3} Td (${t}) Tj ET\n`; kx += 52; } }
     for (const it of pg.items) {
       const pd = it.pd, role = D.roles[it.roleKey], P = PAPERS[role.paper.color];
       const patterned = color && role.paper.pattern && role.paper.pattern !== 'plain';
@@ -2000,8 +1966,9 @@ function printTemplates(color) {
       const iy = pg.h - it.row.y - it.bb.h + (it.side ? 0 : LBL), ix = it.x + (it.side ? 0 : (it.bb.w - sb.w) / 2);
       const O = p => [p[0] - sb.x0 + ix, p[1] - sb.y0 + iy];
       {
-        const label = pieceLabel(pd, it.roleKey), fs = 7, tw = label.length * fs * .5;
-        if (it.side) {   // reads bottom-to-top beside the piece
+        const label = pieceLabel(pd), fs = 7, tw = label.length * fs * .5;
+        if (!label) { /* unlabelled: the header names it */ }
+        else if (it.side) {   // reads bottom-to-top beside the piece
           const lx = ox + (ix + sb.w + .32) * PT, ly = top - (pg.h - iy) * PT + (sb.h * PT - tw) / 2;
           c += `BT /F1 ${fs} Tf 0.35 0.32 0.3 rg 0 1 -1 0 ${pdfNum(lx)} ${pdfNum(ly)} Tm (${pdfText(label)}) Tj ET\n`;
         } else {
@@ -2024,7 +1991,7 @@ function printTemplates(color) {
       if (!color) for (const tb of pd.tabs || []) c += `q 0.9 0.9 0.9 rg ${path(tb.map(O))} f Q\n`;   // in colour the tabs keep the paper's colour, since they show
       // where other pieces get glued onto this one
       for (const p2 of D.pieces) {
-        const m = p2.def.mount; if (!m || m.host !== pd.id || !p2.def.guides && p2.def.panels.length > 2) continue;
+        const m = p2.def.mount; if (!m || m.host !== pd.id || !glueOn(p2)) continue;
         const gs = p2.def.guides ? (p2.def.guideAbs ? p2.def.guides : p2.def.guides.map(g => shift(g, m.x, m.y))) : [shift(p2.def.outline.outer, m.x, m.y)];
         for (const g of gs) {
           c += `${GL} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S 0 J\n`;
@@ -2032,8 +1999,8 @@ function printTemplates(color) {
         }
       }
       for (const g of pd.alsoGuides || []) c += `q ${shape}\nW* n ${GL} RG 0.5 w 1 J [0.1 2.2] 0 d ${path(g.map(O))} S Q\n`;
-      for (const ec of pd.extraCreases || []) { const A = O(ec.a), B = O(ec.b); c += `${FL} RG 0.5 w [3.5 2] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
-      for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
+      if (!pd.noFolds) for (const ec of pd.extraCreases || []) { const A = O(ec.a), B = O(ec.b); c += `${FL} RG 0.5 w [3.5 2] 0 d ${X(A[0])} ${Y(A[1])} m ${X(B[0])} ${Y(B[1])} l S\n`; }
+      if (!pd.noFolds) for (const pn of pd.panels) if (pn._crease) for (const [y0, y1] of pn._crease.spans) {
         const dash = `${FL} RG 0.5 w [3.5 2] 0 d`;
         if (pd.ticks && y1 - y0 > 1.2) {
           // glued flat on the card: only short ticks at the edges, so no line runs across the finished front
