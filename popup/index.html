@@ -1402,7 +1402,10 @@ function updatePieces() {
         // the base spine turns about a raised axis (h); offset planes meet at x = (h - m)·tan(c/2)
         const h = p.crease === baseR ? spineH : 0, mz = (pd.mount.layer || 1) * LAYER;
         const tn = Math.tan(c / 2);
-        p.mount.position.x = p.mount.userData.x0 + h * Math.min(Math.max(tn, 0), .45) - mz * clamp(tn, -1.5, 1.5);   // stays tucked inside the rounded spine
+        // creases inside the card (a gift's corner) keep following the offset planes until the card is nearly shut,
+        // so the wrap stays on the outside of its strip as the card closes instead of sinking behind it
+        const lim = p.crease === baseR ? 1.5 : 12;
+        p.mount.position.x = p.mount.userData.x0 + h * Math.min(Math.max(tn, 0), .45) - mz * clamp(tn, -lim, lim);   // stays tucked inside the rounded spine
       }
       // clz: this piece behaves as if the card were closed (the snowman's body leaves, stacked and glued before they go on)
       if (pd.mount.rot) { const c = p.crease ? p.crease.userData.fold || 0 : phi; p.mount.rotation.y = pd.mount.rot({ theta: p.clz ? lerp(PI - c, .02, p.clz) : PI - c }); }
